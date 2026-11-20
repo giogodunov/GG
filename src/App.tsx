@@ -297,6 +297,7 @@ export default function App() {
         tours={tours}
         language={language}
         activeTour={selectedTourDetails}
+        isAdmin={isAdminAuthorized}
       />
 
       {/* Navigation Bar with Language Switcher */}

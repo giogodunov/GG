@@ -7,24 +7,68 @@ interface SeoStructuredDataProps {
   tours: Tour[];
   language: Language;
   activeTour?: Tour | null;
+  isAdmin?: boolean;
 }
 
 export const SeoStructuredData: React.FC<SeoStructuredDataProps> = ({
   settings,
   tours,
   language,
-  activeTour
+  activeTour,
+  isAdmin = false
 }) => {
   useEffect(() => {
-    // 1. Dynamic Title and Meta Description update
+    const params = new URLSearchParams(window.location.search);
+    const hashLower = window.location.hash.toLowerCase();
+    const isAdminUrl = isAdmin || params.has('admin') || hashLower === '#admin' || hashLower === '#geoadmin';
+
+    let robotsMeta = document.querySelector('meta[name="robots"]') as HTMLMetaElement | null;
+    if (!robotsMeta) {
+      robotsMeta = document.createElement('meta');
+      robotsMeta.name = 'robots';
+      document.head.appendChild(robotsMeta);
+    }
+
+    if (isAdminUrl) {
+      robotsMeta.content = 'noindex, nofollow, noarchive';
+      const canonicalLink = document.querySelector('link[rel="canonical"]');
+      if (canonicalLink) {
+        canonicalLink.remove();
+      }
+      document.title = `Admin | ${settings.brandName || 'InGeorgiaTours'}`;
+      return;
+    }
+
+    robotsMeta.content = 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1';
+
+    // 1. Dynamic Title, Meta Description & Canonical URL update
     const isEn = language === 'en';
     const siteBrand = settings.brandName || 'InGeorgiaTours';
-    
+    const siteOrigin = 'https://ingeorgiatours.ge';
+
+    const urlTourParam = params.get('tour');
+    const urlLangParam = params.get('lang');
+    let canonicalUrl = `${siteOrigin}/`;
+
+    if (activeTour && urlTourParam === activeTour.id) {
+      canonicalUrl = `${siteOrigin}/?tour=${encodeURIComponent(activeTour.id)}${urlLangParam === 'en' ? '&lang=en' : ''}`;
+    } else if (urlLangParam === 'en') {
+      canonicalUrl = `${siteOrigin}/?lang=en`;
+    }
+
+    let canonicalEl = document.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
+    if (!canonicalEl) {
+      canonicalEl = document.createElement('link');
+      canonicalEl.rel = 'canonical';
+      document.head.appendChild(canonicalEl);
+    }
+    canonicalEl.href = canonicalUrl;
+
     if (activeTour) {
       const tourTitle = isEn && activeTour.titleEn ? activeTour.titleEn : activeTour.title;
       const tourDesc = isEn && activeTour.shortDescriptionEn ? activeTour.shortDescriptionEn : activeTour.shortDescription;
       document.title = `${tourTitle} | ${siteBrand}`;
-      
+
       const metaDesc = document.querySelector('meta[name="description"]');
       if (metaDesc) {
         metaDesc.setAttribute('content', tourDesc);
@@ -36,9 +80,9 @@ export const SeoStructuredData: React.FC<SeoStructuredDataProps> = ({
       const defaultDesc = isEn
         ? 'Custom private tours in Georgia, certified guides & airport transfers (Kazbegi, Svaneti, Martvili). Book online easily via WhatsApp!'
         : 'ექსკლუზიური ტურები საქართველოში, გიდის მომსახურება და აეროპორტის ტრანსფერები (Kazbegi, Svaneti, Martvili). მარტივად დაჯავშნეთ ონლაინ WhatsApp-ით!';
-      
+
       document.title = defaultTitle;
-      
+
       const metaDesc = document.querySelector('meta[name="description"]');
       if (metaDesc) {
         metaDesc.setAttribute('content', defaultDesc);
