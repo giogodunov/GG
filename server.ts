@@ -352,39 +352,39 @@ app.get('/sitemap.xml', (req, res) => {
     <loc>${SITE_URL}/</loc>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
-    <xhtml:link rel="alternate" hreflang="ka" href="${SITE_URL}/" />
-    <xhtml:link rel="alternate" hreflang="en" href="${SITE_URL}/?lang=en" />
+    <xhtml:link rel="alternate" hreflang="en" href="${SITE_URL}/" />
+    <xhtml:link rel="alternate" hreflang="ka" href="${SITE_URL}/?lang=ka" />
     <xhtml:link rel="alternate" hreflang="x-default" href="${SITE_URL}/" />
   </url>
   <url>
-    <loc>${SITE_URL}/?lang=en</loc>
+    <loc>${SITE_URL}/?lang=ka</loc>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
-    <xhtml:link rel="alternate" hreflang="ka" href="${SITE_URL}/" />
-    <xhtml:link rel="alternate" hreflang="en" href="${SITE_URL}/?lang=en" />
+    <xhtml:link rel="alternate" hreflang="en" href="${SITE_URL}/" />
+    <xhtml:link rel="alternate" hreflang="ka" href="${SITE_URL}/?lang=ka" />
     <xhtml:link rel="alternate" hreflang="x-default" href="${SITE_URL}/" />
   </url>`;
 
   activeTours.forEach((tour: any) => {
     const encodedId = encodeURIComponent(tour.id);
-    const tourKaUrl = `${SITE_URL}/?tour=${encodedId}`;
-    const tourEnUrl = `${SITE_URL}/?tour=${encodedId}&amp;lang=en`;
+    const tourEnUrl = `${SITE_URL}/?tour=${encodedId}`;
+    const tourKaUrl = `${SITE_URL}/?tour=${encodedId}&amp;lang=ka`;
     xml += `
-  <url>
-    <loc>${tourKaUrl}</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.85</priority>
-    <xhtml:link rel="alternate" hreflang="ka" href="${tourKaUrl}" />
-    <xhtml:link rel="alternate" hreflang="en" href="${tourEnUrl}" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="${tourKaUrl}" />
-  </url>
   <url>
     <loc>${tourEnUrl}</loc>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
-    <xhtml:link rel="alternate" hreflang="ka" href="${tourKaUrl}" />
     <xhtml:link rel="alternate" hreflang="en" href="${tourEnUrl}" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="${tourKaUrl}" />
+    <xhtml:link rel="alternate" hreflang="ka" href="${tourKaUrl}" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="${tourEnUrl}" />
+  </url>
+  <url>
+    <loc>${tourKaUrl}</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="${tourEnUrl}" />
+    <xhtml:link rel="alternate" hreflang="ka" href="${tourKaUrl}" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="${tourEnUrl}" />
   </url>`;
   });
 
@@ -435,32 +435,33 @@ function injectSeoMeta(html: string, req: express.Request, res: express.Response
 
   const { tours, settings } = getEffectiveSeoData();
   const brandName = settings.brandName || 'InGeorgiaTours';
-  const lang = req.query.lang === 'en' ? 'en' : 'ka';
+  // Primary default language is English ('en'); Georgian is served on ?lang=ka
+  const lang = req.query.lang === 'ka' ? 'ka' : 'en';
   const tourId = typeof req.query.tour === 'string' ? req.query.tour.trim() : '';
   const activeTour = tourId
     ? tours.find((t: any) => t && t.isActive && t.id === tourId)
     : null;
 
   let canonicalUrl = `${SITE_URL}/`;
-  let kaUrl = `${SITE_URL}/`;
-  let enUrl = `${SITE_URL}/?lang=en`;
+  let enUrl = `${SITE_URL}/`;
+  let kaUrl = `${SITE_URL}/?lang=ka`;
   let pageTitle =
-    lang === 'en'
-      ? `${brandName} | Private Tours, Transfers & Travel in Georgia`
-      : `${brandName} | ტურები, ტრანსფერები და მოგზაურობა საქართველოში`;
+    lang === 'ka'
+      ? `${brandName} | ტურები, ტრანსფერები და მოგზაურობა საქართველოში`
+      : `${brandName} | Private Tours, Transfers & Travel in Georgia`;
   let pageDescription =
-    lang === 'en'
-      ? 'Custom private tours in Georgia, certified guides & airport transfers (Kazbegi, Svaneti, Martvili). Book online easily via WhatsApp!'
-      : 'ექსკლუზიური ტურები საქართველოში, გიდის მომსახურება და აეროპორტის ტრანსფერები (Kazbegi, Svaneti, Martvili). მარტივად დაჯავშნეთ ონლაინ WhatsApp-ით!';
+    lang === 'ka'
+      ? 'ექსკლუზიური ტურები საქართველოში, გიდის მომსახურება და აეროპორტის ტრანსფერები (Kazbegi, Svaneti, Martvili). მარტივად დაჯავშნეთ ონლაინ WhatsApp-ით!'
+      : 'Custom private tours in Georgia, certified guides & airport transfers (Kazbegi, Svaneti, Martvili). Book online easily via WhatsApp!';
   let ogImage = `${SITE_URL}/og-image.png`;
   let ssrTourJsonLd = '';
   let ssrRootFallback = '';
 
   if (activeTour) {
     const encodedId = encodeURIComponent(activeTour.id);
-    kaUrl = `${SITE_URL}/?tour=${encodedId}`;
-    enUrl = `${SITE_URL}/?tour=${encodedId}&lang=en`;
-    canonicalUrl = lang === 'en' ? enUrl : kaUrl;
+    enUrl = `${SITE_URL}/?tour=${encodedId}`;
+    kaUrl = `${SITE_URL}/?tour=${encodedId}&lang=ka`;
+    canonicalUrl = lang === 'ka' ? kaUrl : enUrl;
 
     const tourTitle = lang === 'en' && activeTour.titleEn ? activeTour.titleEn : activeTour.title;
     const rawDesc =
@@ -505,8 +506,13 @@ function injectSeoMeta(html: string, req: express.Request, res: express.Response
       <p>${escapeHtmlText(tourRegion)} · ${escapeHtmlText(tourDuration)} · ${escapeHtmlText(tourPrice)}</p>
       ${tourHighlights.length > 0 ? `<ul>${tourHighlights.map((h) => `<li>${escapeHtmlText(h)}</li>`).join('')}</ul>` : ''}
     </main>`;
-  } else if (lang === 'en') {
-    canonicalUrl = `${SITE_URL}/?lang=en`;
+  } else if (lang === 'ka') {
+    canonicalUrl = `${SITE_URL}/?lang=ka`;
+    ssrRootFallback = `<main style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden;">
+      <h1>${escapeHtmlText(settings.tagline || 'აღმოაჩინე საქართველოს გამორჩეული კუთხეები')}</h1>
+      <p>${escapeHtmlText(settings.aboutText || pageDescription)}</p>
+    </main>`;
+  } else {
     ssrRootFallback = `<main style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden;">
       <h1>${escapeHtmlText(settings.taglineEn || 'Discover Georgia’s Most Breathtaking Destinations')}</h1>
       <p>${escapeHtmlText(settings.aboutTextEn || pageDescription)}</p>
@@ -527,9 +533,9 @@ function injectSeoMeta(html: string, req: express.Request, res: express.Response
 
   const hreflangTags = [
     `<link rel="canonical" href="${escapeHtmlAttr(canonicalUrl)}" />`,
-    `<link rel="alternate" hreflang="ka" href="${escapeHtmlAttr(kaUrl)}" />`,
     `<link rel="alternate" hreflang="en" href="${escapeHtmlAttr(enUrl)}" />`,
-    `<link rel="alternate" hreflang="x-default" href="${escapeHtmlAttr(kaUrl)}" />`
+    `<link rel="alternate" hreflang="ka" href="${escapeHtmlAttr(kaUrl)}" />`,
+    `<link rel="alternate" hreflang="x-default" href="${escapeHtmlAttr(enUrl)}" />`
   ].join('\n    ');
 
   updatedHtml = updatedHtml.replace(/<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i, hreflangTags);

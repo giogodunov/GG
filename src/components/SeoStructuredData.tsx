@@ -51,9 +51,9 @@ export const SeoStructuredData: React.FC<SeoStructuredDataProps> = ({
     let canonicalUrl = `${siteOrigin}/`;
 
     if (activeTour && urlTourParam === activeTour.id) {
-      canonicalUrl = `${siteOrigin}/?tour=${encodeURIComponent(activeTour.id)}${urlLangParam === 'en' ? '&lang=en' : ''}`;
-    } else if (urlLangParam === 'en') {
-      canonicalUrl = `${siteOrigin}/?lang=en`;
+      canonicalUrl = `${siteOrigin}/?tour=${encodeURIComponent(activeTour.id)}${urlLangParam === 'ka' ? '&lang=ka' : ''}`;
+    } else if (urlLangParam === 'ka') {
+      canonicalUrl = `${siteOrigin}/?lang=ka`;
     }
 
     let canonicalEl = document.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;

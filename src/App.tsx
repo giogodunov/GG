@@ -32,10 +32,9 @@ import { SectionCoverKey } from './components/SectionCoverCustomizer';
 import { Compass, PlusCircle, Settings, Image as ImageIcon } from 'lucide-react';
 import { formatImageUrl, getObjectPositionStyle } from './utils/imageHelper';
 
-// Code-split modals so initial bundle loads fast
-const TourDetailModal = React.lazy(() =>
-  import('./components/TourDetailModal').then((m) => ({ default: m.TourDetailModal }))
-);
+import { TourDetailModal } from './components/TourDetailModal';
+
+// Code-split secondary modals so initial bundle loads fast
 const BookingFormModal = React.lazy(() =>
   import('./components/BookingFormModal').then((m) => ({ default: m.BookingFormModal }))
 );
@@ -44,11 +43,18 @@ const AdminPanelModal = React.lazy(() =>
 );
 
 export default function App() {
-  // Language state: 'ka' (Georgian) or 'en' (English)
-  const [language, setLanguage] = useState<Language>(loadLanguage());
+  // Language state: URL ?lang= takes precedence synchronously; defaults to 'en'
+  const [language, setLanguage] = useState<Language>(() => {
+    try {
+      const p = new URLSearchParams(window.location.search);
+      const urlLang = p.get('lang');
+      if (urlLang === 'ka' || urlLang === 'en') return urlLang;
+    } catch {}
+    return loadLanguage();
+  });
 
   // Primary persistent data states
-  const [tours, setTours] = useState<Tour[]>([]);
+  const [tours, setTours] = useState<Tour[]>(() => loadTours());
   const [services, setServices] = useState<Service[]>([]);
   const [guides, setGuides] = useState<TravelGuide[]>([]);
   const [inquiries, setInquiries] = useState<BookingInquiry[]>([]);
@@ -59,8 +65,18 @@ export default function App() {
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [activeNavSection, setActiveNavSection] = useState('tours');
 
-  // Modals state
-  const [selectedTourDetails, setSelectedTourDetails] = useState<Tour | null>(null);
+  // Modals state (open tour modal synchronously when ?tour=ID is in URL)
+  const [selectedTourDetails, setSelectedTourDetails] = useState<Tour | null>(() => {
+    try {
+      const p = new URLSearchParams(window.location.search);
+      const deepTourId = p.get('tour');
+      if (deepTourId) {
+        const localTours = loadTours();
+        return localTours.find((t) => t.id === deepTourId) || null;
+      }
+    } catch {}
+    return null;
+  });
   const [bookingModal, setBookingModal] = useState<{
     isOpen: boolean;
     initialItem?: {
@@ -145,12 +161,11 @@ export default function App() {
       }
     });
 
-    // Check URL parameters or hash on mount for language or secret admin entry
+    // Check URL parameters on mount for language or deep-linked tour
     const params = new URLSearchParams(window.location.search);
     const langParam = params.get('lang');
     if (langParam === 'en' || langParam === 'ka') {
       setLanguage(langParam);
-      saveLanguage(langParam);
     }
 
     const deepTourId = params.get('tour');
@@ -564,26 +579,24 @@ export default function App() {
         </div>
       )}
 
-      {/* Tour Detail Modal - Lazy Loaded */}
+      {/* Tour Detail Modal */}
       {selectedTourDetails && (
-        <React.Suspense fallback={null}>
-          <TourDetailModal
-            tour={selectedTourDetails}
-            settings={settings}
-            onClose={() => setSelectedTourDetails(null)}
-            onOpenBookingForm={(tour) =>
-              setBookingModal({
-                isOpen: true,
-                initialItem: {
-                  type: 'tour',
-                  title: (language === 'en' && tour.titleEn) ? tour.titleEn : tour.title,
-                  id: tour.id
-                }
-              })
-            }
-            language={language}
-          />
-        </React.Suspense>
+        <TourDetailModal
+          tour={selectedTourDetails}
+          settings={settings}
+          onClose={() => setSelectedTourDetails(null)}
+          onOpenBookingForm={(tour) =>
+            setBookingModal({
+              isOpen: true,
+              initialItem: {
+                type: 'tour',
+                title: (language === 'en' && tour.titleEn) ? tour.titleEn : tour.title,
+                id: tour.id
+              }
+            })
+          }
+          language={language}
+        />
       )}
 
       {/* Booking & WhatsApp Inquiry Modal - Lazy Loaded */}

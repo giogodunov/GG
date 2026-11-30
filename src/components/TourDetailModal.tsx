@@ -177,9 +177,9 @@ export const TourDetailModal: React.FC<TourDetailModalProps> = ({
 
             {/* Title on image */}
             <div className="absolute bottom-4 left-6 right-6 text-white pointer-events-none">
-              <h2 className="text-2xl sm:text-3xl font-serif italic text-white leading-tight drop-shadow-xs">
+              <h1 className="text-2xl sm:text-3xl font-serif italic text-white leading-tight drop-shadow-xs">
                 {title}
-              </h2>
+              </h1>
             </div>
           </div>
 
