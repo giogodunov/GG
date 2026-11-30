@@ -338,7 +338,9 @@ app.get('/googled97e390ba04d87c2.html', (req, res) => {
 
 app.get('/robots.txt', (req, res) => {
   res.type('text/plain');
-  res.send(`User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${SITE_URL}/sitemap.xml\n`);
+  res.send(
+    `User-agent: *\nAllow: /\nDisallow: /api/inquiries\nDisallow: /api/telegram\n\nSitemap: ${SITE_URL}/sitemap.xml\n`
+  );
 });
 
 app.get('/sitemap.xml', (req, res) => {
