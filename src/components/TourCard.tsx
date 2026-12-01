@@ -95,9 +95,19 @@ export const TourCard: React.FC<TourCardProps> = ({
           </button>
         </div>
 
-        {/* Title */}
+        {/* Title as crawlable internal link */}
         <h3 className="text-xl font-serif italic text-[#1A1A1A] group-hover:text-black transition-colors leading-snug">
-          {title}
+          <a
+            href={`/?tour=${encodeURIComponent(tour.id)}${language === 'ka' ? '&lang=ka' : ''}`}
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              onViewDetails(tour);
+            }}
+            className="hover:underline underline-offset-4 decoration-black/20"
+          >
+            {title}
+          </a>
         </h3>
 
         <p className="mt-1.5 text-xs text-[#1A1A1A]/60 line-clamp-2 leading-relaxed font-normal">

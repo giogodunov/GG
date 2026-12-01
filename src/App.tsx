@@ -32,7 +32,7 @@ import { SectionCoverKey } from './components/SectionCoverCustomizer';
 import { Compass, PlusCircle, Settings, Image as ImageIcon } from 'lucide-react';
 import { formatImageUrl, getObjectPositionStyle } from './utils/imageHelper';
 
-import { TourDetailModal } from './components/TourDetailModal';
+import { TourDetailPage } from './components/TourDetailPage';
 
 // Code-split secondary modals so initial bundle loads fast
 const BookingFormModal = React.lazy(() =>
@@ -196,15 +196,73 @@ export default function App() {
       }
     };
     window.addEventListener('keydown', handleKeyDown);
+    const handlePopState = () => {
+      const nextParams = new URLSearchParams(window.location.search);
+      const nextLang = nextParams.get('lang');
+      if (nextLang === 'ka' || nextLang === 'en') {
+        setLanguage(nextLang);
+      } else {
+        setLanguage('en');
+      }
+      const nextTourId = nextParams.get('tour');
+      if (nextTourId) {
+        const currentTours = loadTours();
+        setSelectedTourDetails(currentTours.find((t) => t.id === nextTourId) || null);
+      } else {
+        setSelectedTourDetails(null);
+      }
+    };
+    window.addEventListener('popstate', handlePopState);
+
     return () => {
       window.removeEventListener('hashchange', checkAdminAccess);
       window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('popstate', handlePopState);
     };
   }, []);
+
+  const syncUrlParams = (tourId: string | null, lang: Language, push = false) => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (tourId) {
+        params.set('tour', tourId);
+      } else {
+        params.delete('tour');
+      }
+      if (lang === 'ka') {
+        params.set('lang', 'ka');
+      } else {
+        params.delete('lang');
+      }
+      const qs = params.toString();
+      const nextUrl = `${window.location.pathname}${qs ? `?${qs}` : ''}${window.location.hash}`;
+      if (push) {
+        window.history.pushState({}, '', nextUrl);
+      } else {
+        window.history.replaceState({}, '', nextUrl);
+      }
+    } catch {}
+  };
+
+  const handleSelectTourPage = (tour: Tour) => {
+    setSelectedTourDetails(tour);
+    syncUrlParams(tour.id, language, true);
+  };
+
+  const handleCloseTourPage = (scrollToSection?: string) => {
+    setSelectedTourDetails(null);
+    syncUrlParams(null, language, true);
+    if (scrollToSection) {
+      setTimeout(() => {
+        document.getElementById(scrollToSection)?.scrollIntoView({ behavior: 'smooth' });
+      }, 60);
+    }
+  };
 
   const handleLanguageChange = (lang: Language) => {
     setLanguage(lang);
     saveLanguage(lang);
+    syncUrlParams(selectedTourDetails?.id || null, lang, false);
   };
 
   const showToast = (message: string, type: 'success' | 'error' | 'info' = 'success') => {
@@ -330,11 +388,38 @@ export default function App() {
           })
         }
         activeSection={activeNavSection}
-        onSelectSection={setActiveNavSection}
+        onSelectSection={(sectionId) => {
+          setActiveNavSection(sectionId);
+          if (selectedTourDetails) {
+            handleCloseTourPage(sectionId);
+          }
+        }}
         language={language}
         onLanguageChange={handleLanguageChange}
         isAdminAuthorized={isAdminAuthorized}
       />
+
+      {selectedTourDetails ? (
+        <TourDetailPage
+          tour={selectedTourDetails}
+          allTours={tours}
+          settings={settings}
+          language={language}
+          onBackToTours={() => handleCloseTourPage('tours')}
+          onSelectTour={handleSelectTourPage}
+          onOpenBookingForm={(tour) =>
+            setBookingModal({
+              isOpen: true,
+              initialItem: {
+                type: 'tour',
+                title: (language === 'en' && tour.titleEn) ? tour.titleEn : tour.title,
+                id: tour.id
+              }
+            })
+          }
+        />
+      ) : (
+        <>
 
       {/* Hero Minimal */}
       <HeroMinimal
@@ -442,7 +527,7 @@ export default function App() {
                   key={tour.id}
                   tour={tour}
                   whatsappNumber={settings?.whatsappNumber}
-                  onViewDetails={(tourItem) => setSelectedTourDetails(tourItem)}
+                  onViewDetails={handleSelectTourPage}
                   onBookTour={(tourItem) =>
                     setBookingModal({
                       isOpen: true,
@@ -509,7 +594,7 @@ export default function App() {
           if (tourId) {
             const found = tours.find((t) => t.id === tourId);
             if (found) {
-              setSelectedTourDetails(found);
+              handleSelectTourPage(found);
               return;
             }
           }
@@ -541,6 +626,8 @@ export default function App() {
         onOpenAdminSettings={(tab = 'settings', cover = 'faq') => setAdminModal({ isOpen: true, tab, sectionCover: cover })}
         isAdminAuthorized={isAdminAuthorized}
       />
+        </>
+      )}
 
       {/* Minimalist Contact & Footer */}
       <ContactSection
@@ -577,26 +664,6 @@ export default function App() {
             )}
           </button>
         </div>
-      )}
-
-      {/* Tour Detail Modal */}
-      {selectedTourDetails && (
-        <TourDetailModal
-          tour={selectedTourDetails}
-          settings={settings}
-          onClose={() => setSelectedTourDetails(null)}
-          onOpenBookingForm={(tour) =>
-            setBookingModal({
-              isOpen: true,
-              initialItem: {
-                type: 'tour',
-                title: (language === 'en' && tour.titleEn) ? tour.titleEn : tour.title,
-                id: tour.id
-              }
-            })
-          }
-          language={language}
-        />
       )}
 
       {/* Booking & WhatsApp Inquiry Modal - Lazy Loaded */}
