@@ -61,6 +61,7 @@ export const DEFAULT_SETTINGS: SiteSettings = {
 export const DEFAULT_TOURS: Tour[] = [
   {
     "id": "tour_1789537369367",
+    "slug": "kazbegi-mount-kazbek-tour",
     "title": "ყაზბეგის ტური: მყინვარწვერი და გერგეტი",
     "titleEn": "Kazbegi & Mount Kazbek Tour",
     "region": "მცხეთა-მთიანეთი",
@@ -102,6 +103,7 @@ export const DEFAULT_TOURS: Tour[] = [
   },
   {
     "id": "tour_1789466378332",
+    "slug": "prometheus-sataplia-caves-tour",
     "title": "პრომეთესა და სათაფლიის მღვიმეები",
     "titleEn": "Prometheus & Sataplia Caves",
     "region": "იმერეთი",
@@ -134,6 +136,7 @@ export const DEFAULT_TOURS: Tour[] = [
   },
   {
     "id": "tour_1789463895372",
+    "slug": "martvili-okatse-canyons-tour",
     "title": "მარტვილისა და ოკაცეს კანიონები",
     "titleEn": "Martvili & Okatse Canyons",
     "region": "სამეგრელო",

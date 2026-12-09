@@ -2,6 +2,7 @@ export type Language = 'ka' | 'en';
 
 export interface Tour {
   id: string;
+  slug?: string;
   title: string;
   titleEn?: string;
   region: string;

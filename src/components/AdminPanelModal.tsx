@@ -49,6 +49,7 @@ import {
   Bot
 } from 'lucide-react';
 import { Tour, Service, BookingInquiry, SiteSettings, TravelGuide } from '../types';
+import { ensureUniqueTourSlug } from '../utils/slug';
 import { compressImageFile, formatImageUrl } from '../utils/imageHelper';
 import { AdminTravelGuidesTab } from './AdminTravelGuidesTab';
 import { SectionCoverCustomizer, SectionCoverKey } from './SectionCoverCustomizer';
@@ -526,8 +527,19 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
       ? currentGallery
       : [mainImageUrl, ...currentGallery].slice(0, 5);
 
+    const tourSlug = ensureUniqueTourSlug(
+      {
+        id: currentId,
+        slug: tourFormData.slug,
+        titleEn: tourFormData.titleEn?.trim() || undefined,
+        title: tourFormData.title.trim()
+      },
+      tours
+    );
+
     const newTour: Tour = {
       id: currentId,
+      slug: tourSlug,
       title: tourFormData.title.trim(),
       titleEn: tourFormData.titleEn?.trim() || undefined,
       region: tourFormData.region?.trim() || 'საქართველო',

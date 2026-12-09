@@ -3,6 +3,7 @@ import { ArrowLeft, Check, Sparkles, ChevronLeft, ChevronRight, Maximize2, Camer
 import { Tour, SiteSettings, Language } from '../types';
 import { openWhatsAppDirect } from '../utils/whatsapp';
 import { translations } from '../utils/translations';
+import { buildHomePath, buildTourPath } from '../utils/slug';
 
 interface TourDetailPageProps {
   tour: Tour;
@@ -92,7 +93,7 @@ export const TourDetailPage: React.FC<TourDetailPageProps> = ({
     tour.imageUrl ||
     'https://images.unsplash.com/photo-1565008447742-97f6f38c985c?auto=format&fit=crop&w=1200&q=80';
 
-  const homeHref = language === 'ka' ? '/?lang=ka' : '/';
+  const homeHref = buildHomePath(language);
 
   return (
     <main id={`tour-detail-page-${tour.id}`} className="flex-1 py-8 sm:py-12">
@@ -327,7 +328,7 @@ export const TourDetailPage: React.FC<TourDetailPageProps> = ({
                 const itemTitle = isEn && item.titleEn ? item.titleEn : item.title;
                 const itemPrice = isEn && item.priceInfoEn ? item.priceInfoEn : item.priceInfo;
                 const itemDuration = isEn && item.durationEn ? item.durationEn : item.duration;
-                const itemHref = `/?tour=${encodeURIComponent(item.id)}${language === 'ka' ? '&lang=ka' : ''}`;
+                const itemHref = buildTourPath(item, language);
                 return (
                   <a
                     key={item.id}

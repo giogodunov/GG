@@ -97,7 +97,7 @@ export const TRAVEL_GUIDES: TravelGuide[] = [
       'If traveling to Svaneti (Mestia), Kutaisi is 2 hours closer than departing from Tbilisi.',
       'Combine your airport arrival with a scenic detour to Prometheus Cave or Martvili Canyon on the same day.'
     ],
-    recommendedTourId: 'martvili-prometheus'
+    recommendedTourId: 'martvili-okatse-canyons-tour'
   },
   {
     id: 'guide-kazbegi-road-trip',
@@ -133,7 +133,7 @@ export const TRAVEL_GUIDES: TravelGuide[] = [
       'Departing at 09:00 AM avoids midday traffic and captures the clearest morning mountain lighting.',
       'The paved panoramic road leads directly up to Gergeti Church for effortless sightseeing.'
     ],
-    recommendedTourId: 'kazbegi-gergeti'
+    recommendedTourId: 'kazbegi-mount-kazbek-tour'
   },
   {
     id: 'guide-driver-vs-rental',
@@ -167,6 +167,6 @@ export const TRAVEL_GUIDES: TravelGuide[] = [
       'For Kakheti wine region trips, a private driver is essential to enjoy cellar tastings without driving worries.',
       'For high mountain regions like Svaneti and Ushguli, experienced 4x4 drivers ensure safe navigation on rugged terrain.'
     ],
-    recommendedTourId: 'kakheti-wine-tour'
+    recommendedTourId: ''
   }
 ];

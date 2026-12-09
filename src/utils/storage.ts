@@ -1,5 +1,6 @@
 import { Tour, Service, BookingInquiry, SiteSettings, Language, TravelGuide } from '../types';
 import { DEFAULT_TOURS, DEFAULT_SERVICES, DEFAULT_SETTINGS, DEFAULT_TRAVEL_GUIDES } from '../data/defaultData';
+import { getTourSlug } from './slug';
 
 const TOURS_KEY = 'geo_tours_data_v1';
 const SERVICES_KEY = 'geo_services_data_v1';
@@ -42,6 +43,7 @@ export function loadTours(): Tour[] {
         return {
           ...defaultMatch,
           ...t,
+          slug: defaultMatch.slug || t.slug || getTourSlug(t),
           titleEn: t.titleEn || defaultMatch.titleEn,
           regionEn: t.regionEn || defaultMatch.regionEn,
           durationEn: t.durationEn || defaultMatch.durationEn,
@@ -54,6 +56,7 @@ export function loadTours(): Tour[] {
       }
       return {
         ...t,
+        slug: getTourSlug(t),
         gallery: (t.gallery && t.gallery.length > 0) ? t.gallery : (t.imageUrl ? [t.imageUrl] : [])
       };
     });
@@ -313,7 +316,12 @@ export async function fetchServerData(): Promise<{
           localStorage.setItem(SETTINGS_KEY, JSON.stringify(json.data.settings));
         }
         if (json.data.tours && Array.isArray(json.data.tours)) {
-          localStorage.setItem(TOURS_KEY, JSON.stringify(json.data.tours));
+          const normalizedTours = json.data.tours.map((t: Tour) => {
+            const defaultMatch = DEFAULT_TOURS.find((d) => d.id === t.id);
+            return defaultMatch && defaultMatch.slug ? { ...t, slug: defaultMatch.slug } : t;
+          });
+          json.data.tours = normalizedTours;
+          localStorage.setItem(TOURS_KEY, JSON.stringify(normalizedTours));
         }
         if (json.data.services && Array.isArray(json.data.services)) {
           localStorage.setItem(SERVICES_KEY, JSON.stringify(json.data.services));

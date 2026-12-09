@@ -3,6 +3,7 @@ import path from 'path';
 import fs from 'fs';
 import { createServer as createViteServer } from 'vite';
 import { DEFAULT_TOURS, DEFAULT_SETTINGS } from './src/data/defaultData';
+import { getTourSlug, findTourBySlugOrId } from './src/utils/slug';
 
 const app = express();
 const PORT = 3000;
@@ -339,38 +340,42 @@ app.get('/googled97e390ba04d87c2.html', (req, res) => {
 app.get('/robots.txt', (req, res) => {
   res.type('text/plain');
   res.send(
-    `User-agent: *\nAllow: /\nDisallow: /api/inquiries\nDisallow: /api/telegram\n\nSitemap: ${SITE_URL}/sitemap.xml\n`
+    `User-agent: *\nAllow: /\nDisallow: /api/inquiries\nDisallow: /api/telegram\nDisallow: /admin\n\nSitemap: ${SITE_URL}/sitemap.xml\n`
   );
 });
 
 app.get('/sitemap.xml', (req, res) => {
   const { tours } = getEffectiveSeoData();
   const activeTours = tours.filter((tour: any) => tour && tour.isActive && tour.id);
+  const seenSlugs = new Set<string>();
 
   let xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
         xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url>
-    <loc>${SITE_URL}/</loc>
+    <loc>${SITE_URL}/en/</loc>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
-    <xhtml:link rel="alternate" hreflang="en" href="${SITE_URL}/" />
-    <xhtml:link rel="alternate" hreflang="ka" href="${SITE_URL}/?lang=ka" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="${SITE_URL}/" />
+    <xhtml:link rel="alternate" hreflang="en" href="${SITE_URL}/en/" />
+    <xhtml:link rel="alternate" hreflang="ka" href="${SITE_URL}/ka/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="${SITE_URL}/en/" />
   </url>
   <url>
-    <loc>${SITE_URL}/?lang=ka</loc>
+    <loc>${SITE_URL}/ka/</loc>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
-    <xhtml:link rel="alternate" hreflang="en" href="${SITE_URL}/" />
-    <xhtml:link rel="alternate" hreflang="ka" href="${SITE_URL}/?lang=ka" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="${SITE_URL}/" />
+    <xhtml:link rel="alternate" hreflang="en" href="${SITE_URL}/en/" />
+    <xhtml:link rel="alternate" hreflang="ka" href="${SITE_URL}/ka/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="${SITE_URL}/en/" />
   </url>`;
 
   activeTours.forEach((tour: any) => {
-    const encodedId = encodeURIComponent(tour.id);
-    const tourEnUrl = `${SITE_URL}/?tour=${encodedId}`;
-    const tourKaUrl = `${SITE_URL}/?tour=${encodedId}&amp;lang=ka`;
+    const rawSlug = getTourSlug(tour);
+    if (!rawSlug || seenSlugs.has(rawSlug)) return;
+    seenSlugs.add(rawSlug);
+    const encodedSlug = encodeURIComponent(rawSlug);
+    const tourEnUrl = `${SITE_URL}/en/tours/${encodedSlug}`;
+    const tourKaUrl = `${SITE_URL}/ka/tours/${encodedSlug}`;
     xml += `
   <url>
     <loc>${tourEnUrl}</loc>
@@ -417,9 +422,85 @@ function toAbsoluteUrl(url: string): string {
   return `${SITE_URL}${url.startsWith('/') ? '' : '/'}${url}`;
 }
 
-function injectSeoMeta(html: string, req: express.Request, res: express.Response): string {
+function resolveSeoRouteRedirect(req: express.Request, res: express.Response): { handled: boolean; statusCode: number } {
   const hasAdminQuery = Object.prototype.hasOwnProperty.call(req.query, 'admin');
   const isAdminPath = req.path.toLowerCase().includes('admin');
+  if (hasAdminQuery || isAdminPath) {
+    return { handled: false, statusCode: 200 };
+  }
+
+  const { tours } = getEffectiveSeoData();
+  const activeTours = tours.filter((t: any) => t && t.isActive && t.id);
+
+  // Deprecated query-based tour URLs (e.g. ?tour=new-tour-id).) return 410 Gone + noindex
+  if (Object.prototype.hasOwnProperty.call(req.query, 'tour')) {
+    return { handled: false, statusCode: 410 };
+  }
+
+  // Redirect root "/", "/en", and "/ka" to trailing-slash home routes "/en/" and "/ka/"
+  if (req.path === '/' || req.path === '/en') {
+    res.redirect(301, '/en/');
+    return { handled: true, statusCode: 301 };
+  }
+  if (req.path === '/ka') {
+    res.redirect(301, '/ka/');
+    return { handled: true, statusCode: 301 };
+  }
+
+  // Strip trailing slashes on non-home routes (e.g. /en/tours/:slug/ -> /en/tours/:slug)
+  if (req.path !== '/en/' && req.path !== '/ka/' && req.path.length > 1 && req.path.endsWith('/')) {
+    const strippedPath = req.path.replace(/\/+$/, '') || '/en/';
+    res.redirect(301, strippedPath);
+    return { handled: true, statusCode: 301 };
+  }
+
+  // Redirect short /tours/:slug to /en/tours/:slug
+  const shortTourMatch = req.path.match(/^\/tours\/([^/]+)$/i);
+  if (shortTourMatch) {
+    const matched = findTourBySlugOrId(activeTours, shortTourMatch[1]);
+    if (matched) {
+      res.redirect(301, `/en/tours/${encodeURIComponent(getTourSlug(matched))}`);
+      return { handled: true, statusCode: 301 };
+    }
+    return { handled: false, statusCode: 404 };
+  }
+
+  // Validate localized tour route /(en|ka)/tours/:slug
+  const tourRouteMatch = req.path.match(/^\/(en|ka)\/tours\/([^/]+)$/i);
+  if (tourRouteMatch) {
+    const lang = tourRouteMatch[1].toLowerCase() === 'ka' ? 'ka' : 'en';
+    const rawSlug = decodeURIComponent(tourRouteMatch[2]);
+    const matched = findTourBySlugOrId(activeTours, rawSlug);
+    if (!matched) {
+      return { handled: false, statusCode: 404 };
+    }
+    const canonicalSlug = getTourSlug(matched);
+    if (rawSlug !== canonicalSlug) {
+      res.redirect(301, `/${lang}/tours/${encodeURIComponent(canonicalSlug)}`);
+      return { handled: true, statusCode: 301 };
+    }
+    return { handled: false, statusCode: 200 };
+  }
+
+  // Valid home routes
+  if (req.path === '/en/' || req.path === '/ka/') {
+    return { handled: false, statusCode: 200 };
+  }
+
+  // Any other unknown path returns HTTP 404
+  return { handled: false, statusCode: 404 };
+}
+
+function injectSeoMeta(
+  html: string,
+  req: express.Request,
+  res: express.Response,
+  statusCode: number = 200
+): string {
+  const hasAdminQuery = Object.prototype.hasOwnProperty.call(req.query, 'admin');
+  const isAdminPath = req.path.toLowerCase().includes('admin');
+  const { tours, settings } = getEffectiveSeoData();
+  const brandName = settings.brandName || 'InGeorgiaTours';
 
   // Strict noindex protection for any admin URL (?admin=secret, etc.)
   if (hasAdminQuery || isAdminPath) {
@@ -427,26 +508,59 @@ function injectSeoMeta(html: string, req: express.Request, res: express.Response
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
     let adminHtml = html;
     adminHtml = adminHtml.replace(
-      /<meta\s+name="robots"\s+content="[^"]*"\s*\/?>/i,
-      '<meta name="robots" content="noindex, nofollow, noarchive" />'
+      /<meta[^>]+name="robots"[^>]*\/?>/i,
+      '<meta data-rh="true" name="robots" content="noindex, nofollow, noarchive" />'
     );
-    adminHtml = adminHtml.replace(/<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>\s*/i, '');
-    adminHtml = adminHtml.replace(/<title>[\s\S]*?<\/title>/i, '<title>Admin | InGeorgiaTours</title>');
+    adminHtml = adminHtml.replace(/<link[^>]+rel="canonical"[^>]*\/?>\s*/gi, '');
+    adminHtml = adminHtml.replace(/<link[^>]+rel="alternate"[^>]+hreflang="[^"]*"[^>]*\/?>\s*/gi, '');
+    adminHtml = adminHtml.replace(/<meta[^>]+property="og:url"[^>]*\/?>\s*/gi, '');
+    adminHtml = adminHtml.replace(/<meta[^>]+name="twitter:url"[^>]*\/?>\s*/gi, '');
+    adminHtml = adminHtml.replace(/<title[^>]*>[\s\S]*?<\/title>/i, `<title data-rh="true">Admin | ${escapeHtmlText(brandName)}</title>`);
     return adminHtml;
   }
 
-  const { tours, settings } = getEffectiveSeoData();
-  const brandName = settings.brandName || 'InGeorgiaTours';
-  // Primary default language is English ('en'); Georgian is served on ?lang=ka
-  const lang = req.query.lang === 'ka' ? 'ka' : 'en';
-  const tourId = typeof req.query.tour === 'string' ? req.query.tour.trim() : '';
-  const activeTour = tourId
-    ? tours.find((t: any) => t && t.isActive && t.id === tourId)
+  // Strict noindex for 404 Not Found and 410 Gone URLs (including ?tour=new-tour-id).)
+  if (statusCode === 404 || statusCode === 410) {
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    const lang = req.path.startsWith('/ka') ? 'ka' : 'en';
+    const title404 =
+      statusCode === 410
+        ? lang === 'ka'
+          ? `გვერდი წაშლილია | ${brandName}`
+          : `Page Removed | ${brandName}`
+        : lang === 'ka'
+          ? `გვერდი ვერ მოიძებნა | ${brandName}`
+          : `Page Not Found | ${brandName}`;
+
+    let errHtml = html;
+    errHtml = errHtml.replace(/<html\s+lang="[^"]*"/i, `<html lang="${lang}"`);
+    errHtml = errHtml.replace(
+      /<meta[^>]+name="robots"[^>]*\/?>/i,
+      '<meta data-rh="true" name="robots" content="noindex, nofollow" />'
+    );
+    errHtml = errHtml.replace(/<link[^>]+rel="canonical"[^>]*\/?>\s*/gi, '');
+    errHtml = errHtml.replace(/<link[^>]+rel="alternate"[^>]+hreflang="[^"]*"[^>]*\/?>\s*/gi, '');
+    errHtml = errHtml.replace(/<meta[^>]+property="og:url"[^>]*\/?>\s*/gi, '');
+    errHtml = errHtml.replace(/<meta[^>]+name="twitter:url"[^>]*\/?>\s*/gi, '');
+    errHtml = errHtml.replace(/<title[^>]*>[\s\S]*?<\/title>/i, `<title data-rh="true">${escapeHtmlText(title404)}</title>`);
+    return errHtml;
+  }
+
+  const activeTours = tours.filter((t: any) => t && t.isActive && t.id);
+  const tourRouteMatch = req.path.match(/^\/(en|ka)\/tours\/([^/]+)$/i);
+  const lang: 'en' | 'ka' = tourRouteMatch
+    ? (tourRouteMatch[1].toLowerCase() === 'ka' ? 'ka' : 'en')
+    : req.path.startsWith('/ka')
+      ? 'ka'
+      : 'en';
+  const activeTour = tourRouteMatch
+    ? findTourBySlugOrId(activeTours, tourRouteMatch[2]) || null
     : null;
 
-  let canonicalUrl = `${SITE_URL}/`;
-  let enUrl = `${SITE_URL}/`;
-  let kaUrl = `${SITE_URL}/?lang=ka`;
+  let enUrl = `${SITE_URL}/en/`;
+  let kaUrl = `${SITE_URL}/ka/`;
+  let canonicalUrl = lang === 'ka' ? kaUrl : enUrl;
+
   let pageTitle =
     lang === 'ka'
       ? `${brandName} | ტურები, ტრანსფერები და მოგზაურობა საქართველოში`
@@ -460,9 +574,9 @@ function injectSeoMeta(html: string, req: express.Request, res: express.Response
   let ssrRootFallback = '';
 
   if (activeTour) {
-    const encodedId = encodeURIComponent(activeTour.id);
-    enUrl = `${SITE_URL}/?tour=${encodedId}`;
-    kaUrl = `${SITE_URL}/?tour=${encodedId}&lang=ka`;
+    const encodedSlug = encodeURIComponent(getTourSlug(activeTour));
+    enUrl = `${SITE_URL}/en/tours/${encodedSlug}`;
+    kaUrl = `${SITE_URL}/ka/tours/${encodedSlug}`;
     canonicalUrl = lang === 'ka' ? kaUrl : enUrl;
 
     const tourTitle = lang === 'en' && activeTour.titleEn ? activeTour.titleEn : activeTour.title;
@@ -509,7 +623,6 @@ function injectSeoMeta(html: string, req: express.Request, res: express.Response
       ${tourHighlights.length > 0 ? `<ul>${tourHighlights.map((h) => `<li>${escapeHtmlText(h)}</li>`).join('')}</ul>` : ''}
     </main>`;
   } else if (lang === 'ka') {
-    canonicalUrl = `${SITE_URL}/?lang=ka`;
     ssrRootFallback = `<main style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden;">
       <h1>${escapeHtmlText(settings.tagline || 'აღმოაჩინე საქართველოს გამორჩეული კუთხეები')}</h1>
       <p>${escapeHtmlText(settings.aboutText || pageDescription)}</p>
@@ -523,70 +636,65 @@ function injectSeoMeta(html: string, req: express.Request, res: express.Response
 
   let updatedHtml = html;
   updatedHtml = updatedHtml.replace(/<html\s+lang="[^"]*"/i, `<html lang="${lang}"`);
-  updatedHtml = updatedHtml.replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeHtmlText(pageTitle)}</title>`);
+  updatedHtml = updatedHtml.replace(/<title[^>]*>[\s\S]*?<\/title>/i, `<title data-rh="true">${escapeHtmlText(pageTitle)}</title>`);
   updatedHtml = updatedHtml.replace(
-    /<meta\s+name="title"\s+content="[^"]*"\s*\/?>/i,
-    `<meta name="title" content="${escapeHtmlAttr(pageTitle)}" />`
+    /<meta[^>]+name="title"[^>]*\/?>/i,
+    `<meta data-rh="true" name="title" content="${escapeHtmlAttr(pageTitle)}" />`
   );
   updatedHtml = updatedHtml.replace(
-    /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/i,
-    `<meta name="description" content="${escapeHtmlAttr(pageDescription)}" />`
+    /<meta[^>]+name="description"[^>]*\/?>/i,
+    `<meta data-rh="true" name="description" content="${escapeHtmlAttr(pageDescription)}" />`
   );
 
-  const hreflangTags = [
-    `<link rel="canonical" href="${escapeHtmlAttr(canonicalUrl)}" />`,
-    `<link rel="alternate" hreflang="en" href="${escapeHtmlAttr(enUrl)}" />`,
-    `<link rel="alternate" hreflang="ka" href="${escapeHtmlAttr(kaUrl)}" />`,
-    `<link rel="alternate" hreflang="x-default" href="${escapeHtmlAttr(enUrl)}" />`
+  updatedHtml = updatedHtml.replace(/<link[^>]+rel="canonical"[^>]*\/?>\s*/gi, '');
+  updatedHtml = updatedHtml.replace(/<link[^>]+rel="alternate"[^>]+hreflang="[^"]*"[^>]*\/?>\s*/gi, '');
+  updatedHtml = updatedHtml.replace(/<meta[^>]+property="og:url"[^>]*\/?>\s*/gi, '');
+  updatedHtml = updatedHtml.replace(/<meta[^>]+name="twitter:url"[^>]*\/?>\s*/gi, '');
+
+  updatedHtml = updatedHtml.replace(
+    /<meta[^>]+property="og:title"[^>]*\/?>/i,
+    `<meta data-rh="true" property="og:title" content="${escapeHtmlAttr(pageTitle)}" />`
+  );
+  updatedHtml = updatedHtml.replace(
+    /<meta[^>]+property="og:description"[^>]*\/?>/i,
+    `<meta data-rh="true" property="og:description" content="${escapeHtmlAttr(pageDescription)}" />`
+  );
+  updatedHtml = updatedHtml.replace(
+    /<meta[^>]+property="og:image"[^>]*\/?>/i,
+    `<meta data-rh="true" property="og:image" content="${escapeHtmlAttr(ogImage)}" />`
+  );
+  updatedHtml = updatedHtml.replace(
+    /<meta[^>]+property="og:image:secure_url"[^>]*\/?>/i,
+    `<meta data-rh="true" property="og:image:secure_url" content="${escapeHtmlAttr(ogImage)}" />`
+  );
+  updatedHtml = updatedHtml.replace(
+    /<meta[^>]+property="og:locale"[^>]*\/?>/i,
+    `<meta data-rh="true" property="og:locale" content="${lang === 'en' ? 'en_US' : 'ka_GE'}" />`
+  );
+
+  updatedHtml = updatedHtml.replace(
+    /<meta[^>]+name="twitter:title"[^>]*\/?>/i,
+    `<meta data-rh="true" name="twitter:title" content="${escapeHtmlAttr(pageTitle)}" />`
+  );
+  updatedHtml = updatedHtml.replace(
+    /<meta[^>]+name="twitter:description"[^>]*\/?>/i,
+    `<meta data-rh="true" name="twitter:description" content="${escapeHtmlAttr(pageDescription)}" />`
+  );
+  updatedHtml = updatedHtml.replace(
+    /<meta[^>]+name="twitter:image"[^>]*\/?>/i,
+    `<meta data-rh="true" name="twitter:image" content="${escapeHtmlAttr(ogImage)}" />`
+  );
+
+  const dynamicSeoTags = [
+    `<link data-rh="true" rel="canonical" href="${escapeHtmlAttr(canonicalUrl)}" />`,
+    `<link data-rh="true" rel="alternate" hreflang="en" href="${escapeHtmlAttr(enUrl)}" />`,
+    `<link data-rh="true" rel="alternate" hreflang="ka" href="${escapeHtmlAttr(kaUrl)}" />`,
+    `<link data-rh="true" rel="alternate" hreflang="x-default" href="${escapeHtmlAttr(enUrl)}" />`,
+    `<meta data-rh="true" property="og:url" content="${escapeHtmlAttr(canonicalUrl)}" />`,
+    `<meta data-rh="true" name="twitter:url" content="${escapeHtmlAttr(canonicalUrl)}" />`
   ].join('\n    ');
 
-  updatedHtml = updatedHtml.replace(/<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i, hreflangTags);
-
-  updatedHtml = updatedHtml.replace(
-    /<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/i,
-    `<meta property="og:url" content="${escapeHtmlAttr(canonicalUrl)}" />`
-  );
-  updatedHtml = updatedHtml.replace(
-    /<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/i,
-    `<meta property="og:title" content="${escapeHtmlAttr(pageTitle)}" />`
-  );
-  updatedHtml = updatedHtml.replace(
-    /<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/i,
-    `<meta property="og:description" content="${escapeHtmlAttr(pageDescription)}" />`
-  );
-  updatedHtml = updatedHtml.replace(
-    /<meta\s+property="og:image"\s+content="[^"]*"\s*\/?>/i,
-    `<meta property="og:image" content="${escapeHtmlAttr(ogImage)}" />`
-  );
-  updatedHtml = updatedHtml.replace(
-    /<meta\s+property="og:image:secure_url"\s+content="[^"]*"\s*\/?>/i,
-    `<meta property="og:image:secure_url" content="${escapeHtmlAttr(ogImage)}" />`
-  );
-  updatedHtml = updatedHtml.replace(
-    /<meta\s+property="og:locale"\s+content="[^"]*"\s*\/?>/i,
-    `<meta property="og:locale" content="${lang === 'en' ? 'en_US' : 'ka_GE'}" />`
-  );
-
-  updatedHtml = updatedHtml.replace(
-    /<meta\s+name="twitter:url"\s+content="[^"]*"\s*\/?>/i,
-    `<meta name="twitter:url" content="${escapeHtmlAttr(canonicalUrl)}" />`
-  );
-  updatedHtml = updatedHtml.replace(
-    /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/i,
-    `<meta name="twitter:title" content="${escapeHtmlAttr(pageTitle)}" />`
-  );
-  updatedHtml = updatedHtml.replace(
-    /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/i,
-    `<meta name="twitter:description" content="${escapeHtmlAttr(pageDescription)}" />`
-  );
-  updatedHtml = updatedHtml.replace(
-    /<meta\s+name="twitter:image"\s+content="[^"]*"\s*\/?>/i,
-    `<meta name="twitter:image" content="${escapeHtmlAttr(ogImage)}" />`
-  );
-
-  if (ssrTourJsonLd) {
-    updatedHtml = updatedHtml.replace('</head>', `${ssrTourJsonLd}\n  </head>`);
-  }
+  updatedHtml = updatedHtml.replace('</head>', `    ${dynamicSeoTags}${ssrTourJsonLd}\n  </head>`);
   if (ssrRootFallback) {
     updatedHtml = updatedHtml.replace('<div id="root"></div>', `<div id="root">${ssrRootFallback}</div>`);
   }
@@ -603,7 +711,7 @@ async function start() {
       appType: 'spa',
     });
 
-    // Intercept HTML page requests so dev server also applies dynamic SEO / admin noindex headers
+    // Intercept HTML page requests so dev server also applies redirects, 410/404 statuses, and SEO / admin noindex headers
     app.use(async (req, res, next) => {
       const p = req.path;
       const accept = req.headers.accept || '*/*';
@@ -620,12 +728,17 @@ async function start() {
         return next();
       }
 
+      const routeResult = resolveSeoRouteRedirect(req, res);
+      if (routeResult.handled) {
+        return;
+      }
+
       try {
         const indexPath = path.join(process.cwd(), 'index.html');
         let template = fs.readFileSync(indexPath, 'utf-8');
         template = await vite.transformIndexHtml(req.originalUrl, template);
-        const finalHtml = injectSeoMeta(template, req, res);
-        return res.status(200).set({ 'Content-Type': 'text/html; charset=utf-8' }).send(finalHtml);
+        const finalHtml = injectSeoMeta(template, req, res, routeResult.statusCode);
+        return res.status(routeResult.statusCode).set({ 'Content-Type': 'text/html; charset=utf-8' }).send(finalHtml);
       } catch (err) {
         vite.ssrFixStacktrace(err as Error);
         return next(err);
@@ -638,14 +751,18 @@ async function start() {
     const distIndexPath = path.join(distPath, 'index.html');
     const baseHtml = fs.existsSync(distIndexPath) ? fs.readFileSync(distIndexPath, 'utf-8') : '';
 
-    // Disable automatic index.html serving so "/" goes through injectSeoMeta
+    // Disable automatic index.html serving so "/" goes through redirects & injectSeoMeta
     app.use(express.static(distPath, { index: false }));
     app.get('*', (req, res) => {
-      if (!baseHtml) {
-        return res.sendFile(distIndexPath);
+      const routeResult = resolveSeoRouteRedirect(req, res);
+      if (routeResult.handled) {
+        return;
       }
-      const finalHtml = injectSeoMeta(baseHtml, req, res);
-      return res.status(200).set({ 'Content-Type': 'text/html; charset=utf-8' }).send(finalHtml);
+      if (!baseHtml) {
+        return res.status(routeResult.statusCode).sendFile(distIndexPath);
+      }
+      const finalHtml = injectSeoMeta(baseHtml, req, res, routeResult.statusCode);
+      return res.status(routeResult.statusCode).set({ 'Content-Type': 'text/html; charset=utf-8' }).send(finalHtml);
     });
   }
 
