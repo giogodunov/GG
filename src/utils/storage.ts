@@ -1,6 +1,6 @@
 import { Tour, Service, BookingInquiry, SiteSettings, Language, TravelGuide } from '../types';
 import { DEFAULT_TOURS, DEFAULT_SERVICES, DEFAULT_SETTINGS, DEFAULT_TRAVEL_GUIDES } from '../data/defaultData';
-import { getTourSlug } from './slug';
+import { itemSlug } from '../data/slugs';
 
 const TOURS_KEY = 'geo_tours_data_v1';
 const SERVICES_KEY = 'geo_services_data_v1';
@@ -43,7 +43,7 @@ export function loadTours(): Tour[] {
         return {
           ...defaultMatch,
           ...t,
-          slug: defaultMatch.slug || t.slug || getTourSlug(t),
+          slug: defaultMatch.slug || t.slug || itemSlug(t),
           titleEn: t.titleEn || defaultMatch.titleEn,
           regionEn: t.regionEn || defaultMatch.regionEn,
           durationEn: t.durationEn || defaultMatch.durationEn,
@@ -56,7 +56,7 @@ export function loadTours(): Tour[] {
       }
       return {
         ...t,
-        slug: getTourSlug(t),
+        slug: itemSlug(t),
         gallery: (t.gallery && t.gallery.length > 0) ? t.gallery : (t.imageUrl ? [t.imageUrl] : [])
       };
     });

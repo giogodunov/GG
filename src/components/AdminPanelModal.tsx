@@ -49,7 +49,7 @@ import {
   Bot
 } from 'lucide-react';
 import { Tour, Service, BookingInquiry, SiteSettings, TravelGuide } from '../types';
-import { ensureUniqueTourSlug } from '../utils/slug';
+import { itemSlug, slugify } from '../data/slugs';
 import { compressImageFile, formatImageUrl } from '../utils/imageHelper';
 import { AdminTravelGuidesTab } from './AdminTravelGuidesTab';
 import { SectionCoverCustomizer, SectionCoverKey } from './SectionCoverCustomizer';
@@ -527,15 +527,18 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
       ? currentGallery
       : [mainImageUrl, ...currentGallery].slice(0, 5);
 
-    const tourSlug = ensureUniqueTourSlug(
-      {
-        id: currentId,
-        slug: tourFormData.slug,
-        titleEn: tourFormData.titleEn?.trim() || undefined,
-        title: tourFormData.title.trim()
-      },
-      tours
-    );
+    const baseSlug = itemSlug({
+      id: currentId,
+      slug: tourFormData.slug ? slugify(tourFormData.slug) : undefined,
+      titleEn: tourFormData.titleEn?.trim() || undefined
+    });
+    const takenSlugs = new Set(tours.filter((t) => t.id !== currentId).map((t) => itemSlug(t)));
+    let tourSlug = baseSlug;
+    let slugCounter = 2;
+    while (takenSlugs.has(tourSlug)) {
+      tourSlug = `${baseSlug}-${slugCounter}`;
+      slugCounter += 1;
+    }
 
     const newTour: Tour = {
       id: currentId,

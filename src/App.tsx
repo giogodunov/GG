@@ -21,6 +21,7 @@ import { translations } from './utils/translations';
 import { Navbar } from './components/Navbar';
 import { HeroMinimal } from './components/HeroMinimal';
 import { TourCard } from './components/TourCard';
+import { ServiceCard } from './components/ServiceCard';
 import { ServicesSection } from './components/ServicesSection';
 import { ContactSection } from './components/ContactSection';
 import { Toast } from './components/Toast';
@@ -31,7 +32,7 @@ import { SectionCoverKey } from './components/SectionCoverCustomizer';
 import { Compass, PlusCircle, Settings, Image as ImageIcon, ArrowLeft } from 'lucide-react';
 import { formatImageUrl, getObjectPositionStyle } from './utils/imageHelper';
 import { TourDetailPage } from './components/TourDetailPage';
-import { buildHomePath, buildTourPath, findTourBySlugOrId } from './utils/slug';
+import { itemSlug } from './data/slugs';
 
 // Code-split secondary modals so initial bundle loads fast
 const BookingFormModal = React.lazy(() =>
@@ -70,29 +71,34 @@ interface SharedAppData {
 
 interface LocalizedViewProps extends SharedAppData {
   routeLang: Language;
-  isTourRoute?: boolean;
+  isDetailRoute?: boolean;
   isNotFoundRoute?: boolean;
 }
 
-const PrefixRedirect: React.FC<{ target: string }> = ({ target }) => {
+const RootRoute: React.FC<SharedAppData> = (sharedData) => {
   const location = useLocation();
   const params = new URLSearchParams(location.search);
-  const adminSearch = params.get('admin') === 'secret' ? '?admin=secret' : '';
-  return <Navigate to={`${target}${adminSearch}${location.hash}`} replace />;
+  const hashLower = location.hash.toLowerCase();
+  const isAdminUrl = params.has('admin') || hashLower === '#admin' || hashLower === '#geoadmin';
+
+  if (isAdminUrl) {
+    return <LocalizedView routeLang="en" {...sharedData} />;
+  }
+
+  return <Navigate to="/en/" replace />;
 };
 
-const TourShortRedirect: React.FC = () => {
-  const { slug } = useParams<{ slug: string }>();
-  const location = useLocation();
-  const params = new URLSearchParams(location.search);
-  const adminSearch = params.get('admin') === 'secret' ? '?admin=secret' : '';
-  const safeSlug = encodeURIComponent(slug || '');
-  return <Navigate to={`/en/tours/${safeSlug}${adminSearch}${location.hash}`} replace />;
+const DetailRoute: React.FC<SharedAppData> = (sharedData) => {
+  const { lang } = useParams<{ lang?: string }>();
+  if (lang !== 'en' && lang !== 'ka') {
+    return <LocalizedView routeLang="en" isNotFoundRoute {...sharedData} />;
+  }
+  return <LocalizedView routeLang={lang} isDetailRoute {...sharedData} />;
 };
 
 const LocalizedView: React.FC<LocalizedViewProps> = ({
   routeLang,
-  isTourRoute = false,
+  isDetailRoute = false,
   isNotFoundRoute = false,
   tours,
   services,
@@ -124,19 +130,31 @@ const LocalizedView: React.FC<LocalizedViewProps> = ({
     return p.get('admin') === 'secret' ? '?admin=secret' : '';
   }, [location.search]);
 
-  const activeTour = useMemo(() => {
-    if (!isTourRoute || !slug) return null;
-    return findTourBySlugOrId(tours, slug) || null;
-  }, [isTourRoute, slug, tours]);
+  const activeItem = useMemo<Tour | Service | null>(() => {
+    if (!isDetailRoute || !slug) return null;
+    let decodedSlug = slug;
+    try {
+      decodedSlug = decodeURIComponent(slug);
+    } catch {
+      decodedSlug = slug;
+    }
+    const activeItems: Array<Tour | Service> = [
+      ...tours.filter((item) => item.isActive),
+      ...services.filter((item) => item.isActive)
+    ];
+    return activeItems.find((item) => itemSlug(item) === decodedSlug) || null;
+  }, [isDetailRoute, slug, tours, services]);
 
-  const isNotFound = isNotFoundRoute || (isTourRoute && Boolean(slug) && !activeTour);
+  const activeTour = activeItem && 'region' in activeItem ? (activeItem as Tour) : null;
+  const activeService = activeItem && !('region' in activeItem) ? (activeItem as Service) : null;
+  const isNotFound = isNotFoundRoute || (isDetailRoute && Boolean(slug) && !activeItem);
 
-  const handleSelectTourPage = (tour: Tour) => {
-    navigate(`${buildTourPath(tour, language)}${adminSearch}`);
+  const handleSelectItemPage = (item: Tour | Service) => {
+    navigate(`/${language}/tours/${itemSlug(item)}${adminSearch}`);
   };
 
-  const handleCloseTourPage = (scrollToSection?: string) => {
-    navigate(`${buildHomePath(language)}${adminSearch}`);
+  const handleCloseDetailPage = (scrollToSection?: string) => {
+    navigate(`/${language}/${adminSearch}`);
     if (scrollToSection) {
       setTimeout(() => {
         document.getElementById(scrollToSection)?.scrollIntoView({ behavior: 'smooth' });
@@ -146,13 +164,15 @@ const LocalizedView: React.FC<LocalizedViewProps> = ({
 
   const handleLanguageChange = (nextLang: Language) => {
     saveLanguage(nextLang);
-    if (activeTour) {
-      navigate(`${buildTourPath(activeTour, nextLang)}${adminSearch}${location.hash}`, { replace: true });
-    } else if (isTourRoute && slug) {
-      navigate(`/${nextLang}/tours/${encodeURIComponent(slug)}${adminSearch}`, { replace: true });
+    const segments = location.pathname.split('/');
+    let nextPath: string;
+    if (segments[1] === 'en' || segments[1] === 'ka') {
+      segments[1] = nextLang;
+      nextPath = segments.join('/') || `/${nextLang}/`;
     } else {
-      navigate(`${buildHomePath(nextLang)}${adminSearch}${location.hash}`, { replace: true });
+      nextPath = `/${nextLang}/`;
     }
+    navigate(`${nextPath}${location.search}${location.hash}`, { replace: true });
   };
 
   // Filtered active tours with bilingual search support
@@ -191,12 +211,12 @@ const LocalizedView: React.FC<LocalizedViewProps> = ({
       style={{ backgroundColor: settings.backgroundColor || '#F9F7F2' }}
       className="min-h-screen text-[#1A1A1A] flex flex-col font-['Noto_Sans_Georgian','Plus_Jakarta_Sans',sans-serif] transition-colors duration-300"
     >
-      {/* Dynamic SEO Meta & Schema.org JSON-LD structured data */}
+      {/* Dynamic SEO title, description & Schema.org JSON-LD structured data */}
       <SeoStructuredData
         settings={settings}
         tours={tours}
         language={language}
-        activeTour={activeTour}
+        activeItem={activeItem}
         isAdmin={isAdminAuthorized}
         isNotFound={isNotFound}
       />
@@ -218,8 +238,8 @@ const LocalizedView: React.FC<LocalizedViewProps> = ({
         activeSection={activeNavSection}
         onSelectSection={(sectionId) => {
           setActiveNavSection(sectionId);
-          if (activeTour || isNotFound) {
-            handleCloseTourPage(sectionId);
+          if (activeItem || isNotFound) {
+            handleCloseDetailPage(sectionId);
           }
         }}
         language={language}
@@ -232,7 +252,7 @@ const LocalizedView: React.FC<LocalizedViewProps> = ({
           <div className="max-w-md w-full bg-white rounded-3xl border border-black/10 p-8 text-center shadow-xs space-y-4">
             <Compass className="w-12 h-12 text-[#1B3B2B]/30 mx-auto" />
             <h1 className="text-2xl font-serif italic text-[#1A1A1A]">
-              {language === 'en' ? 'Tour or Page Not Found' : 'გვერდი ან ტური ვერ მოიძებნა'}
+              {language === 'en' ? 'Page not found' : 'გვერდი ვერ მოიძებნა'}
             </h1>
             <p className="text-xs text-[#1A1A1A]/60 leading-relaxed">
               {language === 'en'
@@ -241,11 +261,11 @@ const LocalizedView: React.FC<LocalizedViewProps> = ({
             </p>
             <button
               type="button"
-              onClick={() => handleCloseTourPage('tours')}
+              onClick={() => handleCloseDetailPage('tours')}
               className="inline-flex items-center gap-2 bg-[#1B3B2B] hover:bg-[#152e22] text-white px-5 py-3 rounded-xl text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer"
             >
               <ArrowLeft className="w-4 h-4" />
-              <span>{language === 'en' ? 'Back to All Tours' : 'ყველა ტურზე დაბრუნება'}</span>
+              <span>{language === 'en' ? 'Back to Home' : 'მთავარ გვერდზე დაბრუნება'}</span>
             </button>
           </div>
         </main>
@@ -255,8 +275,8 @@ const LocalizedView: React.FC<LocalizedViewProps> = ({
           allTours={tours}
           settings={settings}
           language={language}
-          onBackToTours={() => handleCloseTourPage('tours')}
-          onSelectTour={handleSelectTourPage}
+          onBackToTours={() => handleCloseDetailPage('tours')}
+          onSelectTour={handleSelectItemPage}
           onOpenBookingForm={(tour) =>
             setBookingModal({
               isOpen: true,
@@ -268,6 +288,38 @@ const LocalizedView: React.FC<LocalizedViewProps> = ({
             })
           }
         />
+      ) : activeService ? (
+        <main id={`service-detail-page-${activeService.id}`} className="flex-1 py-10 sm:py-16">
+          <div className="max-w-xl mx-auto px-4 sm:px-6 space-y-6">
+            <a
+              href={`/${language}/`}
+              onClick={(e) => {
+                e.preventDefault();
+                handleCloseDetailPage('services');
+              }}
+              className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#1B3B2B] hover:text-black bg-white border border-black/10 hover:border-black/25 px-4 py-2.5 rounded-xl transition-all shadow-2xs"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>{language === 'en' ? 'All Services' : 'ყველა სერვისი'}</span>
+            </a>
+
+            <ServiceCard
+              service={activeService}
+              whatsappNumber={settings?.whatsappNumber}
+              onBookService={(srv) =>
+                setBookingModal({
+                  isOpen: true,
+                  initialItem: {
+                    type: 'service',
+                    title: (language === 'en' && srv.titleEn) ? srv.titleEn : srv.title,
+                    id: srv.id
+                  }
+                })
+              }
+              language={language}
+            />
+          </div>
+        </main>
       ) : (
         <>
           {/* Hero Minimal */}
@@ -380,7 +432,7 @@ const LocalizedView: React.FC<LocalizedViewProps> = ({
                       key={tour.id}
                       tour={tour}
                       whatsappNumber={settings?.whatsappNumber}
-                      onViewDetails={handleSelectTourPage}
+                      onViewDetails={handleSelectItemPage}
                       onBookTour={(tourItem) =>
                         setBookingModal({
                           isOpen: true,
@@ -434,6 +486,7 @@ const LocalizedView: React.FC<LocalizedViewProps> = ({
                 }
               })
             }
+            onViewServiceDetails={handleSelectItemPage}
             onOpenAddService={() => setAdminModal({ isOpen: true, tab: 'services' })}
             onOpenAdminSettings={(tab = 'settings', cover = 'services') => setAdminModal({ isOpen: true, tab, sectionCover: cover })}
             language={language}
@@ -447,9 +500,9 @@ const LocalizedView: React.FC<LocalizedViewProps> = ({
             language={language}
             onBookTour={(tourId, title) => {
               if (tourId) {
-                const found = findTourBySlugOrId(tours, tourId);
+                const found = tours.find((item) => item.isActive && (item.id === tourId || itemSlug(item) === tourId));
                 if (found) {
-                  handleSelectTourPage(found);
+                  handleSelectItemPage(found);
                   return;
                 }
               }
@@ -609,12 +662,15 @@ export default function App() {
     window.addEventListener('hashchange', checkAdminAccess);
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 'A' || e.key === 'a')) {
+      if ((e.ctrlKey || e.metaKey) && iShift(e) && (e.key === 'A' || e.key === 'a')) {
         e.preventDefault();
         setIsAdminAuthorized(true);
         setAdminModal((prev) => ({ isOpen: !prev.isOpen, tab: 'services' }));
       }
     };
+    function iShift(e: KeyboardEvent) {
+      return e.shiftKey;
+    }
     window.addEventListener('keydown', handleKeyDown);
 
     return () => {
@@ -701,14 +757,10 @@ export default function App() {
   return (
     <>
       <Routes>
-        <Route path="/" element={<PrefixRedirect target="/en/" />} />
-        <Route path="/en" element={<PrefixRedirect target="/en/" />} />
-        <Route path="/en/" element={<LocalizedView routeLang="en" {...sharedData} />} />
-        <Route path="/ka" element={<PrefixRedirect target="/ka/" />} />
-        <Route path="/ka/" element={<LocalizedView routeLang="ka" {...sharedData} />} />
-        <Route path="/en/tours/:slug" element={<LocalizedView routeLang="en" isTourRoute {...sharedData} />} />
-        <Route path="/ka/tours/:slug" element={<LocalizedView routeLang="ka" isTourRoute {...sharedData} />} />
-        <Route path="/tours/:slug" element={<TourShortRedirect />} />
+        <Route path="/" element={<RootRoute {...sharedData} />} />
+        <Route path="/en" element={<LocalizedView routeLang="en" {...sharedData} />} />
+        <Route path="/ka" element={<LocalizedView routeLang="ka" {...sharedData} />} />
+        <Route path="/:lang/tours/:slug" element={<DetailRoute {...sharedData} />} />
         <Route
           path="*"
           element={

@@ -3,7 +3,7 @@ import { ArrowUpRight, Camera } from 'lucide-react';
 import { Tour, Language } from '../types';
 import { openWhatsAppDirect } from '../utils/whatsapp';
 import { translations } from '../utils/translations';
-import { buildTourPath } from '../utils/slug';
+import { itemSlug } from '../data/slugs';
 
 interface TourCardProps {
   tour: Tour;
@@ -31,7 +31,7 @@ export const TourCard: React.FC<TourCardProps> = ({
 
   const displayImage = tour.imageUrl || (tour.gallery && tour.gallery[0]) || 'https://images.unsplash.com/photo-1565008447742-97f6f38c985c?auto=format&fit=crop&w=800&q=80';
   const photoCount = (tour.gallery && tour.gallery.length > 0) ? tour.gallery.length : 1;
-  const tourPath = buildTourPath(tour, language);
+  const tourPath = `/${language}/tours/${itemSlug(tour)}`;
 
   const handleDirectWhatsApp = (e: React.MouseEvent) => {
     e.stopPropagation();

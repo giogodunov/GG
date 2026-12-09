@@ -3,11 +3,13 @@ import { Plane, UserCheck, Car, Compass, Shield, Clock, MapPin, ArrowUpRight, Ch
 import { Service, Language } from '../types';
 import { openWhatsAppDirect } from '../utils/whatsapp';
 import { translations } from '../utils/translations';
+import { itemSlug } from '../data/slugs';
 
 interface ServiceCardProps {
   service: Service;
   whatsappNumber?: string;
   onBookService: (service: Service) => void;
+  onViewDetails?: (service: Service) => void;
   language: Language;
 }
 
@@ -15,6 +17,7 @@ export const ServiceCard: React.FC<ServiceCardProps> = ({
   service,
   whatsappNumber,
   onBookService,
+  onViewDetails,
   language
 }) => {
   const t = translations[language];
@@ -52,10 +55,13 @@ export const ServiceCard: React.FC<ServiceCardProps> = ({
     });
   };
 
+  const servicePath = `/${language}/tours/${itemSlug(service)}`;
+
   return (
     <div
       id={`service-card-${service.id}`}
-      className="bg-white rounded-3xl border border-black/5 p-6 shadow-2xs hover:shadow-xs hover:border-black/15 transition-all flex flex-col justify-between group"
+      onClick={() => onViewDetails?.(service)}
+      className={`bg-white rounded-3xl border border-black/5 p-6 shadow-2xs hover:shadow-xs hover:border-black/15 transition-all flex flex-col justify-between group${onViewDetails ? ' cursor-pointer' : ''}`}
     >
       <div>
         {/* Optional Service Image (Unified 16:9) */}
@@ -84,9 +90,21 @@ export const ServiceCard: React.FC<ServiceCardProps> = ({
           </div>
         </div>
 
-        {/* Title */}
+        {/* Title as internal link */}
         <h3 className="text-lg font-serif italic text-[#1A1A1A] group-hover:text-black transition-colors leading-snug">
-          {title}
+          <a
+            href={servicePath}
+            onClick={(e) => {
+              if (onViewDetails) {
+                e.preventDefault();
+                e.stopPropagation();
+                onViewDetails(service);
+              }
+            }}
+            className="hover:underline underline-offset-4 decoration-black/20"
+          >
+            {title}
+          </a>
         </h3>
 
         {/* Short description */}
@@ -123,7 +141,10 @@ export const ServiceCard: React.FC<ServiceCardProps> = ({
 
         <button
           type="button"
-          onClick={() => onBookService(service)}
+          onClick={(e) => {
+            e.stopPropagation();
+            onBookService(service);
+          }}
           id={`btn-service-book-${service.id}`}
           className="flex-1 inline-flex items-center justify-center gap-1 bg-black text-white hover:bg-black/90 py-2.5 px-3 rounded-xl text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer"
         >

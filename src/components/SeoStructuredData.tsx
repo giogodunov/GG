@@ -1,14 +1,13 @@
-import React from 'react';
-import { Helmet } from 'react-helmet-async';
-import { Tour, SiteSettings, Language } from '../types';
+import React, { useEffect } from 'react';
+import { Tour, Service, SiteSettings, Language } from '../types';
 import { SEO_FAQS } from '../data/seoData';
-import { buildHomePath, buildTourPath, getTourSlug } from '../utils/slug';
+import { itemSlug } from '../data/slugs';
 
 interface SeoStructuredDataProps {
   settings: SiteSettings;
   tours: Tour[];
   language: Language;
-  activeTour?: Tour | null;
+  activeItem?: Tour | Service | null;
   isAdmin?: boolean;
   isNotFound?: boolean;
 }
@@ -17,7 +16,7 @@ export const SeoStructuredData: React.FC<SeoStructuredDataProps> = ({
   settings,
   tours,
   language,
-  activeTour,
+  activeItem,
   isAdmin = false,
   isNotFound = false
 }) => {
@@ -30,61 +29,28 @@ export const SeoStructuredData: React.FC<SeoStructuredDataProps> = ({
   const isAdminUrl =
     isAdmin || Boolean(params?.has('admin')) || hashLower === '#admin' || hashLower === '#geoadmin';
 
-  if (isAdminUrl) {
-    return (
-      <Helmet htmlAttributes={{ lang: language }} prioritizeSeoTags>
-        <title>{`Admin | ${siteBrand}`}</title>
-        <meta name="robots" content="noindex, nofollow, noarchive" />
-      </Helmet>
-    );
-  }
-
-  if (isNotFound) {
-    const notFoundTitle = isEn
-      ? `Page Not Found | ${siteBrand}`
-      : `გვერდი ვერ მოიძებნა | ${siteBrand}`;
-    const notFoundDesc = isEn
-      ? 'The requested page or tour could not be found. Browse our private tours in Georgia.'
-      : 'მოთხოვნილი გვერდი ან ტური ვერ მოიძებნა. იხილეთ ჩვენი ტურები საქართველოში.';
-    return (
-      <Helmet htmlAttributes={{ lang: language }} prioritizeSeoTags>
-        <title>{notFoundTitle}</title>
-        <meta name="description" content={notFoundDesc} />
-        <meta name="robots" content="noindex, nofollow" />
-      </Helmet>
-    );
-  }
-
-  const resolveOgImage = (img?: string) => {
-    if (!img || img.startsWith('data:')) return `${siteOrigin}/og-image.png`;
-    if (img.startsWith('http://') || img.startsWith('https://')) return img;
-    return `${siteOrigin}${img.startsWith('/') ? '' : '/'}${img}`;
-  };
-
-  const enUrl = activeTour
-    ? `${siteOrigin}/en/tours/${encodeURIComponent(getTourSlug(activeTour))}`
-    : `${siteOrigin}/en/`;
-  const kaUrl = activeTour
-    ? `${siteOrigin}/ka/tours/${encodeURIComponent(getTourSlug(activeTour))}`
-    : `${siteOrigin}/ka/`;
-  const canonicalUrl = isEn ? enUrl : kaUrl;
-
   let pageTitle: string;
   let pageDesc: string;
-  let ogImage = `${siteOrigin}/og-image.png`;
 
-  if (activeTour) {
-    const tourTitle = isEn && activeTour.titleEn ? activeTour.titleEn : activeTour.title;
+  if (isAdminUrl) {
+    pageTitle = `Admin | ${siteBrand}`;
+    pageDesc = '';
+  } else if (isNotFound) {
+    pageTitle = isEn ? `Page Not Found | ${siteBrand}` : `გვერდი ვერ მოიძებნა | ${siteBrand}`;
+    pageDesc = isEn
+      ? 'The requested page or tour could not be found. Browse our private tours in Georgia.'
+      : 'მოთხოვნილი გვერდი ან ტური ვერ მოიძებნა. იხილეთ ჩვენი ტურები საქართველოში.';
+  } else if (activeItem) {
+    const itemTitle = isEn && activeItem.titleEn ? activeItem.titleEn : activeItem.title;
     const rawDesc =
-      (isEn && activeTour.shortDescriptionEn ? activeTour.shortDescriptionEn : activeTour.shortDescription) || '';
+      (isEn && activeItem.shortDescriptionEn ? activeItem.shortDescriptionEn : activeItem.shortDescription) || '';
     const trimmedDesc = rawDesc.length > 160 ? `${rawDesc.slice(0, 157).trimEnd()}...` : rawDesc;
-    pageTitle = `${tourTitle} | ${siteBrand}`;
+    pageTitle = `${itemTitle} | ${siteBrand}`;
     pageDesc =
       trimmedDesc ||
       (isEn
-        ? `${tourTitle} - Private tour in Georgia with ${siteBrand}.`
-        : `${tourTitle} - ინდივიდუალური ტური საქართველოში (${siteBrand}).`);
-    ogImage = resolveOgImage(activeTour.imageUrl);
+        ? `${itemTitle} - Private tour & travel service in Georgia with ${siteBrand}.`
+        : `${itemTitle} - ტურები და სერვისები საქართველოში (${siteBrand}).`);
   } else {
     pageTitle = isEn
       ? `${siteBrand} | Private Tours, Transfers & Travel in Georgia`
@@ -94,12 +60,36 @@ export const SeoStructuredData: React.FC<SeoStructuredDataProps> = ({
       : 'ექსკლუზიური ტურები საქართველოში, გიდის მომსახურება და აეროპორტის ტრანსფერები (Kazbegi, Svaneti, Martvili). მარტივად დაჯავშნეთ ონლაინ WhatsApp-ით!';
   }
 
+  useEffect(() => {
+    document.documentElement.lang = language;
+    document.title = pageTitle;
+
+    if (pageDesc) {
+      const descMeta = document.querySelector('meta[name="description"]');
+      if (descMeta) descMeta.setAttribute('content', pageDesc);
+      const ogTitle = document.querySelector('meta[property="og:title"]');
+      if (ogTitle) ogTitle.setAttribute('content', pageTitle);
+      const ogDesc = document.querySelector('meta[property="og:description"]');
+      if (ogDesc) ogDesc.setAttribute('content', pageDesc);
+    }
+  }, [language, pageTitle, pageDesc]);
+
+  if (isAdminUrl || isNotFound) {
+    return null;
+  }
+
+  const resolveOgImage = (img?: string) => {
+    if (!img || img.startsWith('data:')) return `${siteOrigin}/og-image.png`;
+    if (img.startsWith('http://') || img.startsWith('https://')) return img;
+    return `${siteOrigin}${img.startsWith('/') ? '' : '/'}${img}`;
+  };
+
   const orgData = {
     '@context': 'https://schema.org',
     '@type': 'TravelAgency',
     '@id': `${siteOrigin}/#organization`,
     name: siteBrand,
-    url: `${siteOrigin}${buildHomePath(language)}`,
+    url: `${siteOrigin}/${language}/`,
     logo: `${siteOrigin}/logo.png`,
     image: `${siteOrigin}/og-image.png`,
     description: isEn
@@ -170,7 +160,7 @@ export const SeoStructuredData: React.FC<SeoStructuredDataProps> = ({
           priceCurrency: 'GEL',
           availability: 'https://schema.org/InStock',
           validFrom: '2026-01-01',
-          url: `${siteOrigin}${buildTourPath(t, language)}`
+          url: `${siteOrigin}/${language}/tours/${itemSlug(t)}`
         },
         provider: {
           '@id': `${siteOrigin}/#organization`
@@ -193,35 +183,10 @@ export const SeoStructuredData: React.FC<SeoStructuredDataProps> = ({
   };
 
   return (
-    <Helmet htmlAttributes={{ lang: language }} prioritizeSeoTags>
-      <title>{pageTitle}</title>
-      <meta name="title" content={pageTitle} />
-      <meta name="description" content={pageDesc} />
-      <meta
-        name="robots"
-        content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"
-      />
-
-      <link rel="canonical" href={canonicalUrl} />
-      <link rel="alternate" hrefLang="en" href={enUrl} />
-      <link rel="alternate" hrefLang="ka" href={kaUrl} />
-      <link rel="alternate" hrefLang="x-default" href={enUrl} />
-
-      <meta property="og:url" content={canonicalUrl} />
-      <meta property="og:title" content={pageTitle} />
-      <meta property="og:description" content={pageDesc} />
-      <meta property="og:image" content={ogImage} />
-      <meta property="og:image:secure_url" content={ogImage} />
-      <meta property="og:locale" content={isEn ? 'en_US' : 'ka_GE'} />
-
-      <meta name="twitter:url" content={canonicalUrl} />
-      <meta name="twitter:title" content={pageTitle} />
-      <meta name="twitter:description" content={pageDesc} />
-      <meta name="twitter:image" content={ogImage} />
-
+    <>
       <script type="application/ld+json">{JSON.stringify(orgData)}</script>
       <script type="application/ld+json">{JSON.stringify(tripsData)}</script>
       <script type="application/ld+json">{JSON.stringify(faqData)}</script>
-    </Helmet>
+    </>
   );
 };

@@ -9,6 +9,7 @@ interface ServicesSectionProps {
   services: Service[];
   settings: SiteSettings;
   onBookService: (service: Service) => void;
+  onViewServiceDetails?: (service: Service) => void;
   onOpenAddService: () => void;
   onOpenAdminSettings?: (tab?: 'services' | 'tours' | 'guides' | 'inquiries' | 'settings', sectionCover?: SectionCoverKey) => void;
   language: Language;
@@ -19,6 +20,7 @@ export const ServicesSection: React.FC<ServicesSectionProps> = ({
   services,
   settings,
   onBookService,
+  onViewServiceDetails,
   onOpenAddService,
   onOpenAdminSettings,
   language,
@@ -165,6 +167,7 @@ export const ServicesSection: React.FC<ServicesSectionProps> = ({
                 service={service}
                 whatsappNumber={settings?.whatsappNumber}
                 onBookService={onBookService}
+                onViewDetails={onViewServiceDetails}
                 language={language}
               />
             ))}
