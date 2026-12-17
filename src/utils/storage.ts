@@ -269,7 +269,7 @@ export function loadSettings(): SiteSettings {
         ? DEFAULT_SETTINGS.locationEn
         : parsed.locationEn;
     const normalizedEmail =
-      !parsed.email || parsed.email === 'info.ingeorgiatours@gmail.com'
+      !parsed.email || parsed.email === 'info@ingeorgiatours.ge'
         ? DEFAULT_SETTINGS.email
         : parsed.email;
 
@@ -364,7 +364,7 @@ export async function fetchServerData(): Promise<{
           json.data.settings = {
             ...DEFAULT_SETTINGS,
             ...s,
-            email: !s.email || s.email === 'info.ingeorgiatours@gmail.com' ? DEFAULT_SETTINGS.email : s.email,
+            email: !s.email || s.email === 'info@ingeorgiatours.ge' ? DEFAULT_SETTINGS.email : s.email,
             location: !s.location || s.location === 'ქუთაისი, საქართველო' ? DEFAULT_SETTINGS.location : s.location,
             locationEn: !s.locationEn || s.locationEn === 'Kutaisi, Georgia' ? DEFAULT_SETTINGS.locationEn : s.locationEn,
             address: s.address && s.address !== 'ქუთაისი, საქართველო' ? s.address : DEFAULT_SETTINGS.address,

@@ -63,8 +63,8 @@ export const SeoStructuredData: React.FC<SeoStructuredDataProps> = ({
       ? `Contact Us | ${siteBrand} — Kutaisi, Georgia`
       : `კონტაქტი | ${siteBrand} — ქუთაისი, საქართველო`;
     pageDesc = isEn
-      ? `Contact ${siteBrand} at 137 Baratashvili St, Kutaisi. Call or WhatsApp +995 595 01 73 90 or email info@ingeorgiatours.ge for private tours & transfers.`
-      : `დაუკავშირდით ${siteBrand}-ს ქუთაისში (ბარათაშვილის ქ. 137). ტელ/WhatsApp: +995 595 01 73 90, ელ-ფოსტა: info@ingeorgiatours.ge — ტურები და ტრანსფერები.`;
+      ? `Contact ${siteBrand} at 137 Baratashvili St, Kutaisi. Call or WhatsApp +995 595 01 73 90 or email info.ingeorgiatours@gmail.com for private tours & transfers.`
+      : `დაუკავშირდით ${siteBrand}-ს ქუთაისში (ბარათაშვილის ქ. 137). ტელ/WhatsApp: +995 595 01 73 90, ელ-ფოსტა: info.ingeorgiatours@gmail.com — ტურები და ტრანსფერები.`;
   } else {
     pageTitle = isEn
       ? `${siteBrand} | Private Tours, Transfers & Travel in Georgia`
@@ -85,7 +85,7 @@ export const SeoStructuredData: React.FC<SeoStructuredDataProps> = ({
         .join(', ')
     : isContact
       ? isEn
-        ? 'Contact InGeorgiaTours, Kutaisi tours contact, Georgia private driver WhatsApp, info@ingeorgiatours.ge, Kutaisi airport transfer booking'
+        ? 'Contact InGeorgiaTours, Kutaisi tours contact, Georgia private driver WhatsApp, info.ingeorgiatours@gmail.com, Kutaisi airport transfer booking'
         : 'InGeorgiaTours კონტაქტი, ტურები ქუთაისი ტელეფონი, აეროპორტის ტრანსფერი დაჯავშნა, WhatsApp +995 595 01 73 90'
       : isEn
         ? 'InGeorgiaTours, private tours Georgia, Kutaisi airport transfer, Kazbegi tour, Svaneti tour, Martvili Canyon, Prometheus Cave, guided excursions Georgia, private driver Georgia'
@@ -93,9 +93,9 @@ export const SeoStructuredData: React.FC<SeoStructuredDataProps> = ({
 
   const officialPhone = (settings.displayPhone || settings.phone || '+995595017390').replace(/\s+/g, '');
   const officialEmail =
-    settings.email && settings.email !== 'info.ingeorgiatours@gmail.com'
+    settings.email && settings.email !== 'info@ingeorgiatours.ge'
       ? settings.email
-      : 'info@ingeorgiatours.ge';
+      : 'info.ingeorgiatours@gmail.com';
 
   const defaultOgImage = `${siteOrigin}/og-banner.jpg`;
 

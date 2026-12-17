@@ -484,9 +484,9 @@ function injectSeoMeta(html: string, req: express.Request, res: express.Response
   const officialPhoneClean = (settings.displayPhone || settings.phone || '+995595017390').replace(/\s+/g, '');
   const officialPhoneDisplay = settings.displayPhone || settings.phone || '+995 595 01 73 90';
   const officialEmail =
-    settings.email && settings.email !== 'info.ingeorgiatours@gmail.com'
+    settings.email && settings.email !== 'info@ingeorgiatours.ge'
       ? settings.email
-      : 'info@ingeorgiatours.ge';
+      : 'info.ingeorgiatours@gmail.com';
 
   // Strict noindex protection for any admin URL (?admin=secret, etc.)
   if (hasAdminQuery || isAdminPath) {
@@ -678,11 +678,11 @@ function injectSeoMeta(html: string, req: express.Request, res: express.Response
         : `კონტაქტი | ${brandName} — ქუთაისი, საქართველო`;
     pageDescription =
       lang === 'en'
-        ? `Contact ${brandName} at 137 Baratashvili St, Kutaisi. Call or WhatsApp +995 595 01 73 90 or email info@ingeorgiatours.ge for private tours & transfers.`
-        : `დაუკავშირდით ${brandName}-ს ქუთაისში (ბარათაშვილის ქ. 137). ტელ/WhatsApp: +995 595 01 73 90, ელ-ფოსტა: info@ingeorgiatours.ge — ტურები და ტრანსფერები.`;
+        ? `Contact ${brandName} at 137 Baratashvili St, Kutaisi. Call or WhatsApp +995 595 01 73 90 or email info.ingeorgiatours@gmail.com for private tours & transfers.`
+        : `დაუკავშირდით ${brandName}-ს ქუთაისში (ბარათაშვილის ქ. 137). ტელ/WhatsApp: +995 595 01 73 90, ელ-ფოსტა: info.ingeorgiatours@gmail.com — ტურები და ტრანსფერები.`;
     pageKeywords =
       lang === 'en'
-        ? 'Contact InGeorgiaTours, Kutaisi tours contact, Georgia private driver WhatsApp, info@ingeorgiatours.ge, Kutaisi airport transfer booking'
+        ? 'Contact InGeorgiaTours, Kutaisi tours contact, Georgia private driver WhatsApp, info.ingeorgiatours@gmail.com, Kutaisi airport transfer booking'
         : 'InGeorgiaTours კონტაქტი, ტურები ქუთაისი ტელეფონი, აეროპორტის ტრანსფერი დაჯავშნა, WhatsApp +995 595 01 73 90';
 
     const contactSchema = {

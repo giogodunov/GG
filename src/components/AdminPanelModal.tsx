@@ -2515,7 +2515,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                         type="email"
                         value={settingsForm.email || ''}
                         onChange={(e) => setSettingsForm({ ...settingsForm, email: e.target.value })}
-                        placeholder="info@ingeorgiatours.ge"
+                        placeholder="info.ingeorgiatours@gmail.com"
                         className="w-full px-3.5 py-2 text-xs bg-white border border-stone-200 rounded-xl"
                       />
                     </div>

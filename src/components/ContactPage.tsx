@@ -69,9 +69,9 @@ export const ContactPage: React.FC<ContactPageProps> = ({
   const displayPhone = settings?.displayPhone || settings?.phone || '+995 595 01 73 90';
   const telHref = `tel:${displayPhone.replace(/[^0-9+]/g, '')}`;
   const officialEmail =
-    settings?.email && settings.email !== 'info.ingeorgiatours@gmail.com'
+    settings?.email && settings.email !== 'info@ingeorgiatours.ge'
       ? settings.email
-      : 'info@ingeorgiatours.ge';
+      : 'info.ingeorgiatours@gmail.com';
 
   const addressText = isEn
     ? settings?.locationEn &&

@@ -10,7 +10,7 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   "whatsappNumber": "995595017390",
   "displayPhone": "+995 595 01 73 90",
   "phone": "+995 595 01 73 90",
-  "email": "info@ingeorgiatours.ge",
+  "email": "info.ingeorgiatours@gmail.com",
   "googleBusinessUrl": "https://share.google/ljHaCKoL7bDPdtIg3",
   "location": "ბარათაშვილის ქ. 137, ქუთაისი 4600, საქართველო",
   "locationEn": "137 Baratashvili Street, Kutaisi, 4600, Georgia",

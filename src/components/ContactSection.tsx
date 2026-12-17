@@ -163,11 +163,11 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
               </li>
               <li>
                 <a
-                  href={`mailto:${settings?.email || 'info@ingeorgiatours.ge'}`}
+                  href={`mailto:${settings?.email && settings.email !== 'info@ingeorgiatours.ge' ? settings.email : 'info.ingeorgiatours@gmail.com'}`}
                   className="flex items-center gap-2.5 hover:text-amber-300 transition-colors"
                 >
                   <Mail className="w-4 h-4 shrink-0" />
-                  <span>{settings?.email || 'info@ingeorgiatours.ge'}</span>
+                  <span>{settings?.email && settings.email !== 'info@ingeorgiatours.ge' ? settings.email : 'info.ingeorgiatours@gmail.com'}</span>
                 </a>
               </li>
               <li className="flex items-center gap-2.5">
