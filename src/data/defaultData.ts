@@ -81,8 +81,8 @@ export const DEFAULT_TOURS: Tour[] = [
     ],
     "highlightsEn": [
       "Gergeti Church",
-      "Annanuri Fortres",
-      "Zhinvali Reservour"
+      "Ananuri Fortress",
+      "Zhinvali Reservoir"
     ],
     "included": [
       "კომფორტული ტრანსპორტი"
@@ -178,8 +178,8 @@ export const DEFAULT_SERVICES: Service[] = [
     "title": "ქუთაისის აეროპორტის ტრანსფერი — ქალაქის ცენტრი",
     "titleEn": "Airport Transfer from Kutaisi Airport to Kutaisi city center",
     "category": "transfer",
-    "priceInfo": "80 ₾-დან",
-    "priceInfoEn": "From 70 GEL",
+    "priceInfo": "50 ₾-დან",
+    "priceInfoEn": "From 50 GEL",
     "shortDescription": "კომფორტული და პუნქტუალური კერძო ტრანსფერი ქუთაისის საერთაშორისო აეროპორტიდან ქუთაისის ცენტრში 24/7.",
     "shortDescriptionEn": "Reliable 24/7 private transfer from Kutaisi International Airport (KUT) directly to your hotel or Kutaisi city center.",
     "features": [

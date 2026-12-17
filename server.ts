@@ -60,8 +60,44 @@ function readStore(): any {
 
 function getEffectiveSeoData() {
   const store = readStore();
-  const tours = store && Array.isArray(store.tours) && store.tours.length > 0 ? store.tours : DEFAULT_TOURS;
-  const services = store && Array.isArray(store.services) ? store.services : DEFAULT_SERVICES;
+  const rawTours = store && Array.isArray(store.tours) && store.tours.length > 0 ? store.tours : DEFAULT_TOURS;
+  const tours = rawTours.map((t: any) => ({
+    ...t,
+    highlightsEn: Array.isArray(t.highlightsEn)
+      ? t.highlightsEn.map((h: string) =>
+          h === 'Annanuri Fortres'
+            ? 'Ananuri Fortress'
+            : h === 'Zhinvali Reservour'
+              ? 'Zhinvali Reservoir'
+              : h
+        )
+      : t.highlightsEn
+  }));
+
+  const rawServices = store && Array.isArray(store.services) ? store.services : DEFAULT_SERVICES;
+  const services = rawServices.map((s: any) => {
+    const defaultMatch = DEFAULT_SERVICES.find((d) => d.id === s.id);
+    const nextTitle =
+      s.title && String(s.title).trim().toLowerCase().startsWith('airport transfer')
+        ? (defaultMatch?.title || 'აეროპორტის ტრანსფერი')
+        : (s.title || defaultMatch?.title || '');
+    const isDefaultKutaisiTransfer = s.id === 'srv_1788020997081';
+    const rawPriceKa = s.priceInfo || defaultMatch?.priceInfo || '';
+    const rawPriceEn = s.priceInfoEn || defaultMatch?.priceInfoEn || '';
+    return {
+      ...s,
+      title: nextTitle,
+      priceInfo:
+        isDefaultKutaisiTransfer && (rawPriceKa === '80 ₾-დან' || rawPriceKa === '70 ₾-დან')
+          ? '50 ₾-დან'
+          : rawPriceKa,
+      priceInfoEn:
+        isDefaultKutaisiTransfer && (rawPriceEn === 'From 70 GEL' || rawPriceEn === 'From 80 GEL')
+          ? 'From 50 GEL'
+          : rawPriceEn
+    };
+  });
+
   const settings = {
     ...DEFAULT_SETTINGS,
     ...(store && store.settings ? store.settings : {})
@@ -421,9 +457,9 @@ function escapeHtmlText(value: string): string {
 }
 
 function toAbsoluteUrl(url: string): string {
-  if (!url) return `${SITE_URL}/og-image.png`;
+  if (!url) return `${SITE_URL}/og-banner.jpg`;
   if (url.startsWith('http://') || url.startsWith('https://')) return url;
-  if (url.startsWith('data:')) return `${SITE_URL}/og-image.png`;
+  if (url.startsWith('data:')) return `${SITE_URL}/og-banner.jpg`;
   return `${SITE_URL}${url.startsWith('/') ? '' : '/'}${url}`;
 }
 
@@ -483,7 +519,7 @@ function injectSeoMeta(html: string, req: express.Request, res: express.Response
     lang === 'ka'
       ? 'InGeorgiaTours, ტურები საქართველოში, კერძო ტურები, გიდის მომსახურება, ქუთაისის აეროპორტის ტრანსფერი, ყაზბეგის ტური, პრომეთეს მღვიმე, მარტვილის კანიონი'
       : 'InGeorgiaTours, private tours Georgia, Kutaisi airport transfer, Kazbegi tour, Svaneti tour, Martvili Canyon, Prometheus Cave, guided excursions Georgia, private driver Georgia';
-  let ogImage = `${SITE_URL}/og-image.png`;
+  let ogImage = `${SITE_URL}/og-banner.jpg`;
   let ssrTourJsonLd = '';
   let ssrRootFallback = '';
 
@@ -701,7 +737,7 @@ function injectSeoMeta(html: string, req: express.Request, res: express.Response
       name: brandName,
       url: homeUrl(lang),
       logo: `${SITE_URL}/logo.png`,
-      image: `${SITE_URL}/og-image.png`,
+      image: `${SITE_URL}/og-banner.jpg`,
       description:
         lang === 'en'
           ? settings.aboutTextEn || 'Tailor-made private tours, airport transfers, and certified guide services across Georgia.'
@@ -741,18 +777,18 @@ function injectSeoMeta(html: string, req: express.Request, res: express.Response
 
     updatedHtml = updatedHtml.replace(
       /<script[^>]+id="seo-head-org"[^>]*>[\s\S]*?<\/script>/i,
-      `<script type="application/ld+json" id="seo-head-org">${JSON.stringify(orgSchema).replace(/</g, '\\u003c')}</script>`
+      () => `<script type="application/ld+json" id="seo-head-org">${JSON.stringify(orgSchema).replace(/</g, '\\u003c')}</script>`
     );
   }
 
-  updatedHtml = updatedHtml.replace(/<title[^>]*>[\s\S]*?<\/title>/i, `<title>${escapeHtmlText(pageTitle)}</title>`);
+  updatedHtml = updatedHtml.replace(/<title[^>]*>[\s\S]*?<\/title>/i, () => `<title>${escapeHtmlText(pageTitle)}</title>`);
   updatedHtml = updatedHtml.replace(
     /<meta[^>]+name="title"[^>]*\/?>/i,
-    `<meta name="title" content="${escapeHtmlAttr(pageTitle)}" />`
+    () => `<meta name="title" content="${escapeHtmlAttr(pageTitle)}" />`
   );
   updatedHtml = updatedHtml.replace(
     /<meta[^>]+name="description"[^>]*\/?>/i,
-    `<meta name="description" content="${escapeHtmlAttr(pageDescription)}" />`
+    () => `<meta name="description" content="${escapeHtmlAttr(pageDescription)}" />`
   );
 
   updatedHtml = updatedHtml.replace(/<link[^>]+rel="canonical"[^>]*\/?>\s*/gi, '');
@@ -762,53 +798,105 @@ function injectSeoMeta(html: string, req: express.Request, res: express.Response
 
   updatedHtml = updatedHtml.replace(
     /<meta[^>]+property="og:title"[^>]*\/?>/i,
-    `<meta property="og:title" content="${escapeHtmlAttr(pageTitle)}" />`
+    () => `<meta property="og:title" content="${escapeHtmlAttr(pageTitle)}" />`
   );
   updatedHtml = updatedHtml.replace(
     /<meta[^>]+property="og:description"[^>]*\/?>/i,
-    `<meta property="og:description" content="${escapeHtmlAttr(pageDescription)}" />`
+    () => `<meta property="og:description" content="${escapeHtmlAttr(pageDescription)}" />`
   );
   updatedHtml = updatedHtml.replace(
     /<meta[^>]+property="og:image"[^>]*\/?>/i,
-    `<meta property="og:image" content="${escapeHtmlAttr(ogImage)}" />`
+    () => `<meta property="og:image" content="${escapeHtmlAttr(ogImage)}" />`
   );
   updatedHtml = updatedHtml.replace(
     /<meta[^>]+property="og:image:secure_url"[^>]*\/?>/i,
-    `<meta property="og:image:secure_url" content="${escapeHtmlAttr(ogImage)}" />`
+    () => `<meta property="og:image:secure_url" content="${escapeHtmlAttr(ogImage)}" />`
   );
   updatedHtml = updatedHtml.replace(
+    /<meta[^>]+property="og:image:alt"[^>]*\/?>/i,
+    () => `<meta property="og:image:alt" content="${escapeHtmlAttr(pageTitle)}" />`
+  );
+  if (ogImage !== `${SITE_URL}/og-banner.jpg`) {
+    updatedHtml = updatedHtml.replace(/<meta[^>]+property="og:image:width"[^>]*\/?>\s*/gi, '');
+    updatedHtml = updatedHtml.replace(/<meta[^>]+property="og:image:height"[^>]*\/?>\s*/gi, '');
+  }
+  updatedHtml = updatedHtml.replace(
     /<meta[^>]+property="og:locale"[^>]*\/?>/i,
-    `<meta property="og:locale" content="${lang === 'en' ? 'en_US' : 'ka_GE'}" />`
+    () => `<meta property="og:locale" content="${lang === 'en' ? 'en_US' : 'ka_GE'}" />`
+  );
+  updatedHtml = updatedHtml.replace(
+    /<meta[^>]+property="og:locale:alternate"[^>]*\/?>/i,
+    () => `<meta property="og:locale:alternate" content="${lang === 'en' ? 'ka_GE' : 'en_US'}" />`
   );
 
   updatedHtml = updatedHtml.replace(
     /<meta[^>]+name="twitter:title"[^>]*\/?>/i,
-    `<meta name="twitter:title" content="${escapeHtmlAttr(pageTitle)}" />`
+    () => `<meta name="twitter:title" content="${escapeHtmlAttr(pageTitle)}" />`
   );
   updatedHtml = updatedHtml.replace(
     /<meta[^>]+name="twitter:description"[^>]*\/?>/i,
-    `<meta name="twitter:description" content="${escapeHtmlAttr(pageDescription)}" />`
+    () => `<meta name="twitter:description" content="${escapeHtmlAttr(pageDescription)}" />`
   );
   updatedHtml = updatedHtml.replace(
     /<meta[^>]+name="twitter:image"[^>]*\/?>/i,
-    `<meta name="twitter:image" content="${escapeHtmlAttr(ogImage)}" />`
+    () => `<meta name="twitter:image" content="${escapeHtmlAttr(ogImage)}" />`
   );
 
   if (!res.locals.notFound) {
+    const activeToursForList = tours.filter((x: any) => x && x.isActive && x.id);
+    const tripsSchema = {
+      '@context': 'https://schema.org',
+      '@type': 'ItemList',
+      itemListElement: activeToursForList.map((t: any, idx: number) => ({
+        '@type': 'ListItem',
+        position: idx + 1,
+        item: {
+          '@type': 'TouristTrip',
+          name: lang === 'en' && t.titleEn ? t.titleEn : t.title,
+          description: (lang === 'en' && t.shortDescriptionEn ? t.shortDescriptionEn : t.shortDescription) || '',
+          image: toAbsoluteUrl(t.imageUrl),
+          url: itemUrl(lang, t),
+          touristType: ['Family', 'Couples', 'Solo Travelers', 'Groups'],
+          itinerary: {
+            '@type': 'ItemList',
+            itemListElement: ((lang === 'en' && Array.isArray(t.highlightsEn) && t.highlightsEn.length > 0 ? t.highlightsEn : t.highlights) || []).map(
+              (hl: string, hIdx: number) => ({
+                '@type': 'ListItem',
+                position: hIdx + 1,
+                name: hl
+              })
+            )
+          },
+          offers: {
+            '@type': 'Offer',
+            price: t.priceValue || 120,
+            priceCurrency: 'GEL',
+            availability: 'https://schema.org/InStock',
+            validFrom: '2026-01-01',
+            url: itemUrl(lang, t)
+          },
+          provider: {
+            '@id': `${SITE_URL}/#organization`
+          }
+        }
+      }))
+    };
+
     const dynamicSeoTags = [
       `<link rel="canonical" href="${escapeHtmlAttr(canonicalUrl)}" />`,
       `<link rel="alternate" hreflang="en" href="${escapeHtmlAttr(enUrl)}" />`,
       `<link rel="alternate" hreflang="ka" href="${escapeHtmlAttr(kaUrl)}" />`,
       `<link rel="alternate" hreflang="x-default" href="${escapeHtmlAttr(enUrl)}" />`,
       `<meta property="og:url" content="${escapeHtmlAttr(canonicalUrl)}" />`,
-      `<meta name="twitter:url" content="${escapeHtmlAttr(canonicalUrl)}" />`
+      `<meta name="twitter:url" content="${escapeHtmlAttr(canonicalUrl)}" />`,
+      `<script type="application/ld+json" id="seo-head-trips">${JSON.stringify(tripsSchema).replace(/</g, '\\u003c')}</script>`
     ].join('\n    ');
 
-    updatedHtml = updatedHtml.replace('</head>', `    ${dynamicSeoTags}${ssrTourJsonLd}\n  </head>`);
+    updatedHtml = updatedHtml.replace('</head>', () => `    ${dynamicSeoTags}${ssrTourJsonLd}\n  </head>`);
   }
 
   if (ssrRootFallback) {
-    updatedHtml = updatedHtml.replace('<div id="root"></div>', `<div id="root">${ssrRootFallback}</div>`);
+    updatedHtml = updatedHtml.replace('<div id="root"></div>', () => `<div id="root">${ssrRootFallback}</div>`);
   }
 
   return updatedHtml;

@@ -29,6 +29,55 @@ export function saveLanguage(lang: Language): void {
   }
 }
 
+const normalizeHighlightsEn = (highlights?: string[]) =>
+  Array.isArray(highlights)
+    ? highlights.map((h) =>
+        h === 'Annanuri Fortres'
+          ? 'Ananuri Fortress'
+          : h === 'Zhinvali Reservour'
+            ? 'Zhinvali Reservoir'
+            : h
+      )
+    : highlights;
+
+const normalizeServiceRecord = (s: Service): Service => {
+  const defaultMatch = DEFAULT_SERVICES.find((d) => d.id === s.id);
+  const nextTitle =
+    s.title && s.title.trim().toLowerCase().startsWith('airport transfer')
+      ? (defaultMatch?.title || 'აეროპორტის ტრანსფერი')
+      : (s.title || defaultMatch?.title || '');
+  const isDefaultKutaisiTransfer = s.id === 'srv_1788020997081';
+  const rawPriceKa = s.priceInfo || defaultMatch?.priceInfo || '';
+  const rawPriceEn = s.priceInfoEn || defaultMatch?.priceInfoEn || '';
+  const normalizedPriceKa =
+    isDefaultKutaisiTransfer && (rawPriceKa === '80 ₾-დან' || rawPriceKa === '70 ₾-დან')
+      ? '50 ₾-დან'
+      : rawPriceKa;
+  const normalizedPriceEn =
+    isDefaultKutaisiTransfer && (rawPriceEn === 'From 70 GEL' || rawPriceEn === 'From 80 GEL')
+      ? 'From 50 GEL'
+      : rawPriceEn;
+
+  if (defaultMatch) {
+    return {
+      ...defaultMatch,
+      ...s,
+      title: nextTitle,
+      titleEn: s.titleEn || defaultMatch.titleEn,
+      priceInfo: normalizedPriceKa,
+      priceInfoEn: normalizedPriceEn,
+      shortDescriptionEn: s.shortDescriptionEn || defaultMatch.shortDescriptionEn,
+      featuresEn: s.featuresEn || defaultMatch.featuresEn
+    };
+  }
+  return {
+    ...s,
+    title: nextTitle,
+    priceInfo: normalizedPriceKa,
+    priceInfoEn: normalizedPriceEn
+  };
+};
+
 export function loadTours(): Tour[] {
   try {
     const raw = localStorage.getItem(TOURS_KEY);
@@ -49,7 +98,7 @@ export function loadTours(): Tour[] {
           durationEn: t.durationEn || defaultMatch.durationEn,
           priceInfoEn: t.priceInfoEn || defaultMatch.priceInfoEn,
           shortDescriptionEn: t.shortDescriptionEn || defaultMatch.shortDescriptionEn,
-          highlightsEn: t.highlightsEn || defaultMatch.highlightsEn,
+          highlightsEn: normalizeHighlightsEn(t.highlightsEn) || defaultMatch.highlightsEn,
           includedEn: t.includedEn || defaultMatch.includedEn,
           gallery: (t.gallery && t.gallery.length > 0) ? t.gallery : defaultMatch.gallery
         };
@@ -57,6 +106,7 @@ export function loadTours(): Tour[] {
       return {
         ...t,
         slug: itemSlug(t),
+        highlightsEn: normalizeHighlightsEn(t.highlightsEn),
         gallery: (t.gallery && t.gallery.length > 0) ? t.gallery : (t.imageUrl ? [t.imageUrl] : [])
       };
     });
@@ -88,20 +138,7 @@ export function loadServices(): Service[] {
       return DEFAULT_SERVICES;
     }
     const parsed: Service[] = JSON.parse(raw);
-    return parsed.map((s) => {
-      const defaultMatch = DEFAULT_SERVICES.find((d) => d.id === s.id);
-      if (defaultMatch) {
-        return {
-          ...defaultMatch,
-          ...s,
-          titleEn: s.titleEn || defaultMatch.titleEn,
-          priceInfoEn: s.priceInfoEn || defaultMatch.priceInfoEn,
-          shortDescriptionEn: s.shortDescriptionEn || defaultMatch.shortDescriptionEn,
-          featuresEn: s.featuresEn || defaultMatch.featuresEn
-        };
-      }
-      return s;
-    });
+    return parsed.map(normalizeServiceRecord);
   } catch (e) {
     console.error('Failed to load services', e);
     return DEFAULT_SERVICES;
@@ -338,13 +375,28 @@ export async function fetchServerData(): Promise<{
         if (json.data.tours && Array.isArray(json.data.tours)) {
           const normalizedTours = json.data.tours.map((t: Tour) => {
             const defaultMatch = DEFAULT_TOURS.find((d) => d.id === t.id);
-            return defaultMatch && defaultMatch.slug ? { ...t, slug: defaultMatch.slug } : t;
+            const normalizedHighlights = normalizeHighlightsEn(t.highlightsEn);
+            if (defaultMatch) {
+              return {
+                ...defaultMatch,
+                ...t,
+                slug: defaultMatch.slug || t.slug || itemSlug(t),
+                highlightsEn: normalizedHighlights || defaultMatch.highlightsEn
+              };
+            }
+            return {
+              ...t,
+              slug: itemSlug(t),
+              highlightsEn: normalizedHighlights
+            };
           });
           json.data.tours = normalizedTours;
           localStorage.setItem(TOURS_KEY, JSON.stringify(normalizedTours));
         }
         if (json.data.services && Array.isArray(json.data.services)) {
-          localStorage.setItem(SERVICES_KEY, JSON.stringify(json.data.services));
+          const normalizedServices = json.data.services.map(normalizeServiceRecord);
+          json.data.services = normalizedServices;
+          localStorage.setItem(SERVICES_KEY, JSON.stringify(normalizedServices));
         }
         if (json.data.guides && Array.isArray(json.data.guides)) {
           localStorage.setItem(GUIDES_KEY, JSON.stringify(json.data.guides));

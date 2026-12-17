@@ -354,8 +354,8 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
       title: '',
       titleEn: '',
       category: 'transfer',
-      priceInfo: '80 ₾-დან',
-      priceInfoEn: 'From 80 GEL',
+      priceInfo: '50 ₾-დან',
+      priceInfoEn: 'From 50 GEL',
       shortDescription: '',
       shortDescriptionEn: '',
       features: ['კომფორტული ავტომობილი', 'პუნქტუალური მომსახურება'],
@@ -2415,19 +2415,19 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                       </span>
                     </div>
                     <span className="text-[10px] bg-emerald-800/80 text-emerald-200 px-2 py-0.5 rounded-full font-semibold border border-emerald-700/60">
-                      აქტიურია (og-image.png)
+                      აქტიურია (og-banner.jpg)
                     </span>
                   </div>
 
                   <p className="text-[11px] text-emerald-100/80 leading-relaxed">
-                    როდესაც თქვენ ან თქვენი მომხმარებლები საიტის ლინკს (მაგ: <code>ingeorgiatours.ge</code> ან <code>/admin</code>) ჩააგდებთ WhatsApp-ში ან სხვა მესენჯერში, გამოჩნდება ეს ოფიციალური ბრენდული ლოგო:
+                    როდესაც თქვენ ან თქვენი მომხმარებლები საიტის ლინკს (მაგ: <code>ingeorgiatours.ge</code>) ჩააგდებთ WhatsApp-ში ან სხვა მესენჯერში, გამოჩნდება ეს 1200×630 ბანერი:
                   </p>
 
                   {/* Realistic WhatsApp Chat Bubble Mockup */}
                   <div className="bg-[#1F2C34] text-white p-3 rounded-xl border border-stone-700/60 max-w-md shadow-inner">
                     <div className="flex items-center gap-3 bg-[#111B21] p-2.5 rounded-lg border border-stone-800">
                       <img
-                        src="/og-image.png"
+                        src="/og-banner.jpg"
                         alt="InGeorgiaTours WhatsApp Thumbnail"
                         className="w-16 h-16 rounded-md object-cover border border-emerald-800/60 shrink-0"
                       />
@@ -2436,7 +2436,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                           {settingsForm.brandName || 'InGeorgiaTours'} | Private Tours, Transfers & Guides
                         </div>
                         <div className="text-[11px] text-stone-400 line-clamp-2 mt-0.5 leading-snug">
-                          {settingsForm.aboutText || 'ექსკლუზიური ტურები საქართველოში, გიდის მომსახურება და აეროპორტის ტრანსფერები (Kazbegi, Svaneti, Martvili)...'}
+                          {settingsForm.aboutText || 'ინდივიდუალური ტურები საქართველოში, სერტიფიცირებული გიდები და აეროპორტის ტრანსფერები (ყაზბეგი, სვანეთი, მარტვილი)...'}
                         </div>
                         <div className="text-[10px] text-stone-500 mt-1 font-mono">
                           ingeorgiatours.ge
@@ -2444,9 +2444,9 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                       </div>
                     </div>
                     <div className="text-[10px] text-stone-400 mt-2 flex items-center justify-between">
-                      <span className="text-emerald-400">✓ ზუსტად ეს ნახატია მიბმული ლინკზე</span>
+                      <span className="text-emerald-400">✓ ზუსტად ეს ბანერია მიბმული ლინკზე</span>
                       <a
-                        href="/og-image.png"
+                        href="/og-banner.jpg"
                         target="_blank"
                         rel="noopener noreferrer"
                         className="text-[10px] text-amber-300 hover:underline inline-flex items-center gap-1"

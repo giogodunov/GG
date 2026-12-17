@@ -30,8 +30,8 @@ export interface Service {
   title: string;
   titleEn?: string;
   category: 'transfer' | 'guide' | 'vehicle' | 'custom';
-  priceInfo: string; // e.g. "80 ₾-დან / რეისი", "შეთანხმებით", "150 ₾ / დღე"
-  priceInfoEn?: string; // e.g. "From 80 GEL", "On request", "150 GEL / day"
+  priceInfo: string; // e.g. "50 ₾-დან / რეისი", "შეთანხმებით", "150 ₾ / დღე"
+  priceInfoEn?: string; // e.g. "From 50 GEL", "On request", "150 GEL / day"
   shortDescription: string;
   shortDescriptionEn?: string;
   features: string[];

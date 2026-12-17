@@ -84,6 +84,19 @@ export const SeoStructuredData: React.FC<SeoStructuredDataProps> = ({
       ? settings.email
       : 'info@ingeorgiatours.ge';
 
+  const defaultOgImage = `${siteOrigin}/og-banner.jpg`;
+
+  const resolveOgImage = (img?: string) => {
+    if (!img || img.startsWith('data:')) return defaultOgImage;
+    if (img.startsWith('http://') || img.startsWith('https://')) return img;
+    return `${siteOrigin}${img.startsWith('/') ? '' : '/'}${img}`;
+  };
+
+  const enUrl = activeItem ? `${siteOrigin}/en/tours/${itemSlug(activeItem)}` : `${siteOrigin}/en/`;
+  const kaUrl = activeItem ? `${siteOrigin}/ka/tours/${itemSlug(activeItem)}` : `${siteOrigin}/ka/`;
+  const canonicalUrl = isEn ? enUrl : kaUrl;
+  const currentOgImage = activeItem ? resolveOgImage(activeItem.imageUrl) : defaultOgImage;
+
   const orgData = {
     '@context': 'https://schema.org',
     '@type': 'TravelAgency',
@@ -91,7 +104,7 @@ export const SeoStructuredData: React.FC<SeoStructuredDataProps> = ({
     name: siteBrand,
     url: `${siteOrigin}/${language}/`,
     logo: `${siteOrigin}/logo.png`,
-    image: `${siteOrigin}/og-image.png`,
+    image: defaultOgImage,
     description: isEn
       ? settings.aboutTextEn || 'Tailor-made private tours, airport transfers, and certified guide services across Georgia.'
       : settings.aboutText || 'ინდივიდუალური ტურები, აეროპორტის ტრანსფერები და გიდის მომსახურება საქართველოში.',
@@ -135,54 +148,6 @@ export const SeoStructuredData: React.FC<SeoStructuredDataProps> = ({
     ]
   };
 
-  useEffect(() => {
-    document.documentElement.lang = language;
-    document.title = pageTitle;
-
-    const titleMeta = document.querySelector('meta[name="title"]');
-    if (titleMeta) titleMeta.setAttribute('content', pageTitle);
-
-    if (pageDesc) {
-      const descMeta = document.querySelector('meta[name="description"]');
-      if (descMeta) descMeta.setAttribute('content', pageDesc);
-      const ogTitle = document.querySelector('meta[property="og:title"]');
-      if (ogTitle) ogTitle.setAttribute('content', pageTitle);
-      const ogDesc = document.querySelector('meta[property="og:description"]');
-      if (ogDesc) ogDesc.setAttribute('content', pageDesc);
-      const twTitle = document.querySelector('meta[name="twitter:title"]');
-      if (twTitle) twTitle.setAttribute('content', pageTitle);
-      const twDesc = document.querySelector('meta[name="twitter:description"]');
-      if (twDesc) twDesc.setAttribute('content', pageDesc);
-    }
-
-    const ogLocale = document.querySelector('meta[property="og:locale"]');
-    if (ogLocale) ogLocale.setAttribute('content', isEn ? 'en_US' : 'ka_GE');
-
-    const keywordsMeta = document.querySelector('meta[name="keywords"]');
-    if (keywordsMeta) {
-      keywordsMeta.setAttribute('content', isAdminUrl || isNotFound ? '' : pageKeywords);
-    }
-
-    const headOrgScript = document.getElementById('seo-head-org');
-    if (headOrgScript) {
-      if (isAdminUrl || isNotFound) {
-        headOrgScript.textContent = '';
-      } else {
-        headOrgScript.textContent = JSON.stringify(orgData);
-      }
-    }
-  }, [language, isEn, pageTitle, pageDesc, pageKeywords, isAdminUrl, isNotFound, officialPhone, officialEmail, settings.aboutText, settings.aboutTextEn, settings.googleBusinessUrl, siteBrand]);
-
-  if (isAdminUrl || isNotFound) {
-    return null;
-  }
-
-  const resolveOgImage = (img?: string) => {
-    if (!img || img.startsWith('data:')) return `${siteOrigin}/og-image.png`;
-    if (img.startsWith('http://') || img.startsWith('https://')) return img;
-    return `${siteOrigin}${img.startsWith('/') ? '' : '/'}${img}`;
-  };
-
   const activeTours = tours.filter((t) => t.isActive);
   const tripsData = {
     '@context': 'https://schema.org',
@@ -195,14 +160,17 @@ export const SeoStructuredData: React.FC<SeoStructuredDataProps> = ({
         name: isEn && t.titleEn ? t.titleEn : t.title,
         description: isEn && t.shortDescriptionEn ? t.shortDescriptionEn : t.shortDescription,
         image: resolveOgImage(t.imageUrl),
+        url: `${siteOrigin}/${language}/tours/${itemSlug(t)}`,
         touristType: ['Family', 'Couples', 'Solo Travelers', 'Groups'],
         itinerary: {
           '@type': 'ItemList',
-          itemListElement: (isEn && t.highlightsEn ? t.highlightsEn : t.highlights).map((hl, hIdx) => ({
-            '@type': 'ListItem',
-            position: hIdx + 1,
-            name: hl
-          }))
+          itemListElement: ((isEn && t.highlightsEn && t.highlightsEn.length > 0 ? t.highlightsEn : t.highlights) || []).map(
+            (hl, hIdx) => ({
+              '@type': 'ListItem',
+              position: hIdx + 1,
+              name: hl
+            })
+          )
         },
         offers: {
           '@type': 'Offer',
@@ -219,6 +187,113 @@ export const SeoStructuredData: React.FC<SeoStructuredDataProps> = ({
     }))
   };
 
+  useEffect(() => {
+    const upsertMeta = (attr: 'name' | 'property', key: string, content: string) => {
+      let el = document.head.querySelector(`meta[${attr}="${key}"]`);
+      if (!el) {
+        el = document.createElement('meta');
+        el.setAttribute(attr, key);
+        document.head.appendChild(el);
+      }
+      el.setAttribute('content', content);
+    };
+
+    const removeElement = (selector: string) => {
+      document.head.querySelectorAll(selector).forEach((el) => el.remove());
+    };
+
+    const upsertLink = (selector: string, attrs: Record<string, string>) => {
+      let el = document.head.querySelector(selector);
+      if (!el) {
+        el = document.createElement('link');
+        document.head.appendChild(el);
+      }
+      Object.entries(attrs).forEach(([k, v]) => el!.setAttribute(k, v));
+    };
+
+    document.documentElement.lang = language;
+    document.title = pageTitle;
+
+    upsertMeta('name', 'title', pageTitle);
+    if (pageDesc) {
+      upsertMeta('name', 'description', pageDesc);
+      upsertMeta('property', 'og:title', pageTitle);
+      upsertMeta('property', 'og:description', pageDesc);
+      upsertMeta('name', 'twitter:title', pageTitle);
+      upsertMeta('name', 'twitter:description', pageDesc);
+    }
+
+    upsertMeta('property', 'og:locale', isEn ? 'en_US' : 'ka_GE');
+    upsertMeta('property', 'og:locale:alternate', isEn ? 'ka_GE' : 'en_US');
+    upsertMeta('property', 'og:image', currentOgImage);
+    upsertMeta('property', 'og:image:secure_url', currentOgImage);
+    upsertMeta('property', 'og:image:alt', pageTitle);
+    upsertMeta('name', 'twitter:image', currentOgImage);
+
+    if (isAdminUrl || isNotFound) {
+      upsertMeta('name', 'keywords', '');
+      removeElement('link[rel="canonical"]');
+      removeElement('link[rel="alternate"][hreflang]');
+      removeElement('meta[property="og:url"]');
+      removeElement('meta[name="twitter:url"]');
+      const headOrgScript = document.getElementById('seo-head-org');
+      if (headOrgScript) headOrgScript.textContent = '';
+      const headTripsScript = document.getElementById('seo-head-trips');
+      if (headTripsScript) headTripsScript.textContent = '';
+      const ssrTourScript = document.getElementById('seo-ssr-tour');
+      if (ssrTourScript) ssrTourScript.textContent = '';
+    } else {
+      upsertMeta('name', 'keywords', pageKeywords);
+      upsertMeta('property', 'og:url', canonicalUrl);
+      upsertMeta('name', 'twitter:url', canonicalUrl);
+      upsertLink('link[rel="canonical"]', { rel: 'canonical', href: canonicalUrl });
+      upsertLink('link[rel="alternate"][hreflang="en"]', { rel: 'alternate', hreflang: 'en', href: enUrl });
+      upsertLink('link[rel="alternate"][hreflang="ka"]', { rel: 'alternate', hreflang: 'ka', href: kaUrl });
+      upsertLink('link[rel="alternate"][hreflang="x-default"]', { rel: 'alternate', hreflang: 'x-default', href: enUrl });
+
+      let headOrgScript = document.getElementById('seo-head-org');
+      if (!headOrgScript) {
+        headOrgScript = document.createElement('script');
+        headOrgScript.setAttribute('type', 'application/ld+json');
+        headOrgScript.id = 'seo-head-org';
+        document.head.appendChild(headOrgScript);
+      }
+      headOrgScript.textContent = JSON.stringify(orgData);
+
+      let headTripsScript = document.getElementById('seo-head-trips');
+      if (!headTripsScript) {
+        headTripsScript = document.createElement('script');
+        headTripsScript.setAttribute('type', 'application/ld+json');
+        headTripsScript.id = 'seo-head-trips';
+        document.head.appendChild(headTripsScript);
+      }
+      headTripsScript.textContent = JSON.stringify(tripsData);
+    }
+  }, [
+    language,
+    isEn,
+    pageTitle,
+    pageDesc,
+    pageKeywords,
+    canonicalUrl,
+    enUrl,
+    kaUrl,
+    currentOgImage,
+    isAdminUrl,
+    isNotFound,
+    officialPhone,
+    officialEmail,
+    settings.aboutText,
+    settings.aboutTextEn,
+    settings.googleBusinessUrl,
+    siteBrand,
+    tours
+  ]);
+
+  if (isAdminUrl || isNotFound) {
+    return null;
+  }
+
   const faqData = {
     '@context': 'https://schema.org',
     '@type': 'FAQPage',
@@ -234,7 +309,6 @@ export const SeoStructuredData: React.FC<SeoStructuredDataProps> = ({
 
   return (
     <>
-      <script type="application/ld+json">{JSON.stringify(tripsData)}</script>
       <script type="application/ld+json">{JSON.stringify(faqData)}</script>
     </>
   );
