@@ -53,7 +53,7 @@ export const FaqSection: React.FC<FaqSectionProps> = ({
   const mobilePos = getObjectPositionStyle(settings?.faqCoverPositionMobile);
   const desktopPos = getObjectPositionStyle(settings?.faqCoverPositionDesktop);
 
-  const whatsappCleanNumber = (settings.whatsappNumber || '995555123456').replace(/[^0-9]/g, '');
+  const whatsappCleanNumber = (settings.whatsappNumber || '995595017390').replace(/[^0-9]/g, '');
 
   return (
     <section

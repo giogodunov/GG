@@ -30,7 +30,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const t = translations[language];
 
-  const cleanWhatsApp = (settings?.whatsappNumber || '+995555123456').replace(/[^0-9]/g, '');
+  const cleanWhatsApp = (settings?.whatsappNumber || '+995595017390').replace(/[^0-9]/g, '');
   const whatsAppMessage =
     language === 'en'
       ? 'Hello! I would like to enquire about your private tours and travel services in Georgia.'

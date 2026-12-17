@@ -41,7 +41,7 @@ export const TravelGuidesSection: React.FC<TravelGuidesSectionProps> = ({
   const mobilePos = getObjectPositionStyle(settings?.guidesCoverPositionMobile);
   const desktopPos = getObjectPositionStyle(settings?.guidesCoverPositionDesktop);
 
-  const whatsappCleanNumber = (settings.whatsappNumber || '995555123456').replace(/[^0-9]/g, '');
+  const whatsappCleanNumber = (settings.whatsappNumber || '995595017390').replace(/[^0-9]/g, '');
 
   return (
     <section

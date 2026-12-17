@@ -19,7 +19,7 @@ export const HeroMinimal: React.FC<HeroMinimalProps> = ({
   language
 }) => {
   const t = translations[language];
-  const cleanWhatsApp = (settings?.whatsappNumber || '+995555123456').replace(/[^0-9]/g, '');
+  const cleanWhatsApp = (settings?.whatsappNumber || '+995595017390').replace(/[^0-9]/g, '');
   const whatsAppMsg =
     language === 'en'
       ? 'Hello! I would like to get information about your private tours and travel packages in Georgia.'

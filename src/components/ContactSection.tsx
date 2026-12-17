@@ -22,7 +22,7 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
   isAdminAuthorized = false
 }) => {
   const t = translations[language];
-  const cleanWhatsApp = (settings?.whatsappNumber || '+995555123456').replace(/[^0-9]/g, '');
+  const cleanWhatsApp = (settings?.whatsappNumber || '+995595017390').replace(/[^0-9]/g, '');
   const whatsAppMsg =
     language === 'en'
       ? 'Hello! I am contacting you regarding your tours in Georgia.'
@@ -141,11 +141,11 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
             <ul className={`space-y-3 text-xs ${isLightText ? 'text-stone-200' : 'text-[#1A1A1A]/70'}`}>
               <li>
                 <a
-                  href={`tel:${(settings?.displayPhone || settings?.phone || '+995555123456').replace(/[^0-9+]/g, '')}`}
+                  href={`tel:${(settings?.displayPhone || settings?.phone || '+995595017390').replace(/[^0-9+]/g, '')}`}
                   className="flex items-center gap-2.5 hover:text-amber-300 transition-colors"
                 >
                   <Phone className="w-4 h-4 shrink-0" />
-                  <span>{settings?.displayPhone || settings?.phone || '+995 555 12 34 56'}</span>
+                  <span>{settings?.displayPhone || settings?.phone || '+995 595 01 73 90'}</span>
                 </a>
               </li>
               <li>
@@ -156,7 +156,7 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
                   className="flex items-center gap-2.5 hover:text-emerald-400 transition-colors"
                 >
                   <MessageCircle className="w-4 h-4 text-[#25D366] shrink-0" />
-                  <span>WhatsApp: {settings?.whatsappNumber || '+995 555 12 34 56'}</span>
+                  <span>WhatsApp: {settings?.whatsappNumber || '+995 595 01 73 90'}</span>
                 </a>
               </li>
               <li>
@@ -172,8 +172,16 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
                 <MapPin className="w-4 h-4 shrink-0" />
                 <span>
                   {language === 'en'
-                    ? (settings?.locationEn && settings.locationEn !== 'Tbilisi, Georgia' ? settings.locationEn : 'Kutaisi, Georgia')
-                    : (settings?.location && settings.location !== 'თბილისი, საქართველო' ? settings.location : 'ქუთაისი, საქართველო')}
+                    ? (settings?.locationEn &&
+                      settings.locationEn !== 'Tbilisi, Georgia' &&
+                      settings.locationEn !== 'Kutaisi, Georgia'
+                        ? settings.locationEn
+                        : '137 Baratashvili Street, Kutaisi, 4600, Georgia')
+                    : (settings?.location &&
+                      settings.location !== 'თბილისი, საქართველო' &&
+                      settings.location !== 'ქუთაისი, საქართველო'
+                        ? settings.location
+                        : 'ბარათაშვილის ქ. 137, ქუთაისი 4600, საქართველო')}
                 </span>
               </li>
               {(() => {

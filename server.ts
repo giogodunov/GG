@@ -2,7 +2,7 @@ import express from 'express';
 import path from 'path';
 import fs from 'fs';
 import { createServer as createViteServer } from 'vite';
-import { DEFAULT_TOURS, DEFAULT_SETTINGS } from './src/data/defaultData';
+import { DEFAULT_TOURS, DEFAULT_SERVICES, DEFAULT_SETTINGS } from './src/data/defaultData';
 import { itemSlug } from './src/data/slugs';
 
 const app = express();
@@ -61,17 +61,16 @@ function readStore(): any {
 function getEffectiveSeoData() {
   const store = readStore();
   const tours = store && Array.isArray(store.tours) && store.tours.length > 0 ? store.tours : DEFAULT_TOURS;
+  const services = store && Array.isArray(store.services) ? store.services : DEFAULT_SERVICES;
   const settings = {
     ...DEFAULT_SETTINGS,
     ...(store && store.settings ? store.settings : {})
   };
-  return { tours, settings };
+  return { tours, services, settings };
 }
 
 function getActiveItems(): any[] {
-  const { tours } = getEffectiveSeoData();
-  const store = readStore();
-  const services = store && Array.isArray(store.services) ? store.services : [];
+  const { tours, services } = getEffectiveSeoData();
   return [...tours, ...services].filter((x: any) => x && x.isActive && x.id);
 }
 
@@ -351,6 +350,20 @@ app.get('/', (req, res, next) => {
   return res.redirect(301, `/${lang}/`);
 });
 
+// Enforce trailing-slash canonical redirects so /en, /ka, and /en/tours/:slug/ never duplicate canonical 200 URLs
+app.use((req, res, next) => {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+  if (Object.prototype.hasOwnProperty.call(req.query, 'admin')) return next();
+  if (req.path === '/en' || req.path === '/ka') {
+    return res.redirect(301, `${req.path}/`);
+  }
+  const trailingItemMatch = req.path.match(/^\/(en|ka)\/tours\/([^/]+)\/$/i);
+  if (trailingItemMatch) {
+    return res.redirect(301, `/${trailingItemMatch[1].toLowerCase()}/tours/${trailingItemMatch[2]}`);
+  }
+  return next();
+});
+
 // SEO routes: Google verification, robots.txt, and dynamic sitemap.xml
 app.get('/googled97e390ba04d87c2.html', (req, res) => {
   res.type('text/html');
@@ -417,8 +430,14 @@ function toAbsoluteUrl(url: string): string {
 function injectSeoMeta(html: string, req: express.Request, res: express.Response): string {
   const hasAdminQuery = Object.prototype.hasOwnProperty.call(req.query, 'admin');
   const isAdminPath = req.path.toLowerCase().includes('admin');
-  const { settings } = getEffectiveSeoData();
+  const { tours, services, settings } = getEffectiveSeoData();
   const brandName = settings.brandName || 'InGeorgiaTours';
+  const officialPhoneClean = (settings.displayPhone || settings.phone || '+995595017390').replace(/\s+/g, '');
+  const officialPhoneDisplay = settings.displayPhone || settings.phone || '+995 595 01 73 90';
+  const officialEmail =
+    settings.email && settings.email !== 'info.ingeorgiatours@gmail.com'
+      ? settings.email
+      : 'info@ingeorgiatours.ge';
 
   // Strict noindex protection for any admin URL (?admin=secret, etc.)
   if (hasAdminQuery || isAdminPath) {
@@ -429,19 +448,23 @@ function injectSeoMeta(html: string, req: express.Request, res: express.Response
       /<meta[^>]+name="robots"[^>]*\/?>/i,
       '<meta name="robots" content="noindex, nofollow, noarchive" />'
     );
+    adminHtml = adminHtml.replace(/<meta[^>]+name="keywords"[^>]*\/?>\s*/gi, '');
     adminHtml = adminHtml.replace(/<link[^>]+rel="canonical"[^>]*\/?>\s*/gi, '');
     adminHtml = adminHtml.replace(/<link[^>]+rel="alternate"[^>]+hreflang="[^"]*"[^>]*\/?>\s*/gi, '');
     adminHtml = adminHtml.replace(/<meta[^>]+property="og:url"[^>]*\/?>\s*/gi, '');
     adminHtml = adminHtml.replace(/<meta[^>]+name="twitter:url"[^>]*\/?>\s*/gi, '');
+    adminHtml = adminHtml.replace(/<script[^>]+id="seo-head-org"[^>]*>[\s\S]*?<\/script>\s*/gi, '');
     adminHtml = adminHtml.replace(/<title[^>]*>[\s\S]*?<\/title>/i, `<title>Admin | ${escapeHtmlText(brandName)}</title>`);
     return adminHtml;
   }
 
   const m = req.path.match(/^\/(en|ka)(?:\/tours\/([^/]+))?\/?$/i);
   const lang = m ? (m[1].toLowerCase() as 'en' | 'ka') : req.query.lang === 'ka' ? 'ka' : 'en';
+  const otherLang = lang === 'en' ? 'ka' : 'en';
   let slug = '';
   try { slug = m && m[2] ? decodeURIComponent(m[2]) : ''; } catch { slug = ''; }
-  const activeItem = slug ? getActiveItems().find((x: any) => itemSlug(x) === slug) : null;
+  const activeItems = getActiveItems();
+  const activeItem = slug ? activeItems.find((x: any) => itemSlug(x) === slug) : null;
   if ((slug && !activeItem) || (!m && req.path !== '/')) res.locals.notFound = true;
 
   let canonicalUrl = homeUrl(lang);
@@ -450,31 +473,73 @@ function injectSeoMeta(html: string, req: express.Request, res: express.Response
 
   let pageTitle =
     lang === 'ka'
-      ? `${brandName} | ტურები, ტრანსფერები და მოგზაურობა საქართველოში`
+      ? `${brandName} | კერძო ტურები და ტრანსფერები საქართველოში`
       : `${brandName} | Private Tours, Transfers & Travel in Georgia`;
   let pageDescription =
     lang === 'ka'
-      ? 'ექსკლუზიური ტურები საქართველოში, გიდის მომსახურება და აეროპორტის ტრანსფერები (Kazbegi, Svaneti, Martvili). მარტივად დაჯავშნეთ ონლაინ WhatsApp-ით!'
+      ? 'ინდივიდუალური ტურები საქართველოში, სერტიფიცირებული გიდები და აეროპორტის ტრანსფერები (ყაზბეგი, სვანეთი, მარტვილი). დაჯავშნეთ WhatsApp-ით!'
       : 'Custom private tours in Georgia, certified guides & airport transfers (Kazbegi, Svaneti, Martvili). Book online easily via WhatsApp!';
+  let pageKeywords =
+    lang === 'ka'
+      ? 'InGeorgiaTours, ტურები საქართველოში, კერძო ტურები, გიდის მომსახურება, ქუთაისის აეროპორტის ტრანსფერი, ყაზბეგის ტური, პრომეთეს მღვიმე, მარტვილის კანიონი'
+      : 'InGeorgiaTours, private tours Georgia, Kutaisi airport transfer, Kazbegi tour, Svaneti tour, Martvili Canyon, Prometheus Cave, guided excursions Georgia, private driver Georgia';
   let ogImage = `${SITE_URL}/og-image.png`;
   let ssrTourJsonLd = '';
   let ssrRootFallback = '';
 
-  if (activeItem) {
+  const addressText =
+    lang === 'en'
+      ? '137 Baratashvili Street, Kutaisi, 4600, Georgia'
+      : 'ბარათაშვილის ქ. 137, ქუთაისი 4600, საქართველო';
+  const cleanWa = (settings.whatsappNumber || '995595017390').replace(/[^0-9]/g, '');
+
+  const renderFallbackHeader = (switchHref: string) => `<header style="background:#1B3B2B;color:#fff;padding:16px 24px;">
+      <div style="max-width:1200px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;">
+        <a href="/${lang}/" style="color:#fff;text-decoration:none;font-size:22px;font-weight:700;font-style:italic;">${escapeHtmlText(brandName)}</a>
+        <nav aria-label="Main navigation" style="display:flex;flex-wrap:wrap;align-items:center;gap:16px;font-size:13px;">
+          <a href="/${lang}/#tours" style="color:#E7F3EC;text-decoration:none;">${lang === 'en' ? 'Tours' : 'ტურები'}</a>
+          <a href="/${lang}/#services" style="color:#E7F3EC;text-decoration:none;">${lang === 'en' ? 'Services' : 'სერვისები'}</a>
+          <a href="${escapeHtmlAttr(switchHref)}" style="color:#FCD34D;text-decoration:none;font-weight:700;">${lang === 'en' ? 'GE / ქართული' : 'EN / English'}</a>
+          <a href="tel:${escapeHtmlAttr(officialPhoneClean)}" style="color:#fff;text-decoration:none;">${escapeHtmlText(officialPhoneDisplay)}</a>
+        </nav>
+      </div>
+    </header>`;
+
+  const renderFallbackFooter = () => `<footer style="background:#F3EFE6;border-top:1px solid rgba(0,0,0,0.08);padding:24px;margin-top:40px;font-size:13px;color:#333;">
+      <div style="max-width:1200px;margin:0 auto;display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px;">
+        <div>
+          <strong>${escapeHtmlText(brandName)}</strong> — ${escapeHtmlText(addressText)}
+        </div>
+        <div>
+          <a href="tel:${escapeHtmlAttr(officialPhoneClean)}" style="color:#1B3B2B;margin-right:16px;">${escapeHtmlText(officialPhoneDisplay)}</a>
+          <a href="mailto:${escapeHtmlAttr(officialEmail)}" style="color:#1B3B2B;">${escapeHtmlText(officialEmail)}</a>
+        </div>
+      </div>
+    </footer>`;
+
+  if (res.locals.notFound) {
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    pageTitle = lang === 'ka' ? `გვერდი ვერ მოიძებნა | ${brandName}` : `Page Not Found | ${brandName}`;
+    pageDescription =
+      lang === 'ka'
+        ? 'მოთხოვნილი გვერდი ვერ მოიძებნა. იხილეთ InGeorgiaTours-ის მოქმედი ტურები და სერვისები საქართველოში.'
+        : 'The requested page could not be found. Browse active private tours and transfers across Georgia with InGeorgiaTours.';
+    ssrRootFallback = `<div style="min-height:100vh;background:#F9F7F2;color:#1A1A1A;display:flex;flex-direction:column;">
+      ${renderFallbackHeader(`/${otherLang}/`)}
+      <main style="flex:1;max-width:720px;margin:64px auto;padding:0 24px;text-align:center;">
+        <h1 style="font-size:32px;margin-bottom:12px;">${lang === 'ka' ? 'გვერდი ვერ მოიძებნა' : 'Page not found'}</h1>
+        <p style="font-size:15px;color:#555;margin-bottom:24px;">${escapeHtmlText(pageDescription)}</p>
+        <a href="/${lang}/" style="display:inline-block;background:#1B3B2B;color:#fff;padding:12px 24px;border-radius:12px;text-decoration:none;font-weight:600;">${lang === 'ka' ? 'მთავარ გვერდზე დაბრუნება' : 'Back to Home'}</a>
+      </main>
+      ${renderFallbackFooter()}
+    </div>`;
+  } else if (activeItem) {
     enUrl = itemUrl('en', activeItem);
     kaUrl = itemUrl('ka', activeItem);
     canonicalUrl = lang === 'ka' ? kaUrl : enUrl;
 
     const isService = String(activeItem.id).startsWith('srv_');
     const itemTitle = lang === 'en' && activeItem.titleEn ? activeItem.titleEn : activeItem.title;
-    const rawDesc = ((lang === 'en' ? activeItem.shortDescriptionEn || activeItem.descriptionEn : '') ||
-      activeItem.shortDescription ||
-      activeItem.description ||
-      pageDescription) as string;
-    pageTitle = `${itemTitle} | ${brandName}`;
-    pageDescription = rawDesc.length > 160 ? `${rawDesc.slice(0, 157).trimEnd()}...` : rawDesc;
-    ogImage = toAbsoluteUrl(activeItem.imageUrl);
-
     const itemRegion = lang === 'en' && activeItem.regionEn ? activeItem.regionEn : activeItem.region;
     const itemDuration = lang === 'en' && activeItem.durationEn ? activeItem.durationEn : activeItem.duration;
     const itemPrice = lang === 'en' && activeItem.priceInfoEn ? activeItem.priceInfoEn : activeItem.priceInfo;
@@ -482,6 +547,27 @@ function injectSeoMeta(html: string, req: express.Request, res: express.Response
       (lang === 'en' && Array.isArray(activeItem.highlightsEn) && activeItem.highlightsEn.length > 0
         ? activeItem.highlightsEn
         : activeItem.highlights) || [];
+    const itemFeatures: string[] =
+      (lang === 'en' && Array.isArray(activeItem.featuresEn) && activeItem.featuresEn.length > 0
+        ? activeItem.featuresEn
+        : activeItem.features) || [];
+    const itemBullets = itemHighlights.length > 0 ? itemHighlights : itemFeatures;
+
+    const fallbackItemDesc =
+      lang === 'en'
+        ? `${itemTitle}${itemRegion ? ` in ${itemRegion}` : ''}${itemDuration ? ` (${itemDuration})` : ''}${itemPrice ? ` — ${itemPrice}` : ''}. Book directly via WhatsApp with ${brandName}.`
+        : `${itemTitle}${itemRegion ? ` (${itemRegion})` : ''}${itemDuration ? ` · ${itemDuration}` : ''}${itemPrice ? ` — ${itemPrice}` : ''}. დაჯავშნეთ ონლაინ ${brandName}-თან ერთად.`;
+
+    const rawDesc = ((lang === 'en' ? activeItem.shortDescriptionEn || activeItem.descriptionEn : '') ||
+      activeItem.shortDescription ||
+      activeItem.description ||
+      fallbackItemDesc) as string;
+    pageTitle = `${itemTitle} | ${brandName}`;
+    pageDescription = rawDesc.length > 160 ? `${rawDesc.slice(0, 157).trimEnd()}...` : rawDesc;
+    pageKeywords = [itemTitle, itemRegion, brandName, lang === 'en' ? 'Georgia private tours, airport transfers' : 'ტურები საქართველოში, კერძო ტრანსფერი']
+      .filter(Boolean)
+      .join(', ');
+    ogImage = toAbsoluteUrl(activeItem.imageUrl);
 
     const itemSchema: any = isService
       ? {
@@ -515,22 +601,80 @@ function injectSeoMeta(html: string, req: express.Request, res: express.Response
 
     ssrTourJsonLd = `\n    <script type="application/ld+json" id="seo-ssr-tour">${JSON.stringify(itemSchema).replace(/</g, '\\u003c')}</script>`;
 
-    ssrRootFallback = `<main style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden;">
-      <h1>${escapeHtmlText(itemTitle)}</h1>
-      <p>${escapeHtmlText(rawDesc)}</p>
-      <p>${[itemRegion, itemDuration, itemPrice].filter(Boolean).map(escapeHtmlText).join(' · ')}</p>
-      ${itemHighlights.length > 0 ? `<ul>${itemHighlights.map((h) => `<li>${escapeHtmlText(h)}</li>`).join('')}</ul>` : ''}
-    </main>`;
-  } else if (lang === 'ka') {
-    ssrRootFallback = `<main style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden;">
-      <h1>${escapeHtmlText(settings.tagline || 'აღმოაჩინე საქართველოს გამორჩეული კუთხეები')}</h1>
-      <p>${escapeHtmlText(settings.aboutText || pageDescription)}</p>
-    </main>`;
+    const metaParts = [itemRegion, itemDuration, itemPrice].filter(Boolean).map(escapeHtmlText).join(' · ');
+    ssrRootFallback = `<div style="min-height:100vh;background:#F9F7F2;color:#1A1A1A;display:flex;flex-direction:column;">
+      ${renderFallbackHeader(`/${otherLang}/tours/${itemSlug(activeItem)}`)}
+      <main style="flex:1;max-width:960px;width:100%;margin:32px auto;padding:0 24px;">
+        <p style="margin-bottom:16px;"><a href="/${lang}/" style="color:#1B3B2B;font-size:13px;font-weight:600;text-decoration:none;">← ${lang === 'en' ? 'Back to All Georgia Tours & Services' : 'ყველა ტურსა და სერვისზე დაბრუნება'}</a></p>
+        <article style="background:#fff;border:1px solid rgba(0,0,0,0.08);border-radius:24px;padding:32px;">
+          <h1 style="font-size:32px;line-height:1.2;margin:0 0 12px 0;">${escapeHtmlText(itemTitle)}</h1>
+          ${metaParts ? `<p style="font-size:14px;color:#1B3B2B;font-weight:600;margin:0 0 16px 0;">${metaParts}</p>` : ''}
+          <p style="font-size:16px;line-height:1.65;color:#333;margin:0 0 20px 0;">${escapeHtmlText(rawDesc)}</p>
+          ${itemBullets.length > 0 ? `<ul style="padding-left:20px;margin:0 0 24px 0;line-height:1.7;">${itemBullets.map((h) => `<li>${escapeHtmlText(h)}</li>`).join('')}</ul>` : ''}
+          <a href="https://wa.me/${escapeHtmlAttr(cleanWa)}" style="display:inline-block;background:#25D366;color:#fff;padding:12px 20px;border-radius:12px;text-decoration:none;font-weight:700;font-size:13px;">${lang === 'en' ? 'Order via WhatsApp' : 'WhatsApp-ით დაჯავშნა'}</a>
+        </article>
+      </main>
+      ${renderFallbackFooter()}
+    </div>`;
   } else {
-    ssrRootFallback = `<main style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden;">
-      <h1>${escapeHtmlText(settings.taglineEn || 'Discover Georgia’s Most Breathtaking Destinations')}</h1>
-      <p>${escapeHtmlText(settings.aboutTextEn || pageDescription)}</p>
-    </main>`;
+    const activeToursList = tours.filter((x: any) => x && x.isActive && x.id);
+    const activeServicesList = services.filter((x: any) => x && x.isActive && x.id);
+    const heroHeadline =
+      lang === 'ka'
+        ? (settings.tagline || 'აღმოაჩინე საქართველოს გამორჩეული კუთხეები')
+        : (settings.taglineEn || 'Discover Georgia’s Most Breathtaking Destinations');
+    const heroAbout =
+      lang === 'ka'
+        ? (settings.aboutText || pageDescription)
+        : (settings.aboutTextEn || pageDescription);
+
+    const renderTourLinks = activeToursList
+      .map((tour: any) => {
+        const title = lang === 'en' && tour.titleEn ? tour.titleEn : tour.title;
+        const desc = (lang === 'en' && tour.shortDescriptionEn ? tour.shortDescriptionEn : tour.shortDescription) || '';
+        const meta = [lang === 'en' && tour.regionEn ? tour.regionEn : tour.region, lang === 'en' && tour.durationEn ? tour.durationEn : tour.duration, lang === 'en' && tour.priceInfoEn ? tour.priceInfoEn : tour.priceInfo]
+          .filter(Boolean)
+          .map(escapeHtmlText)
+          .join(' · ');
+        return `<article style="background:#fff;border:1px solid rgba(0,0,0,0.08);border-radius:20px;padding:20px;">
+          <h3 style="margin:0 0 8px 0;font-size:18px;"><a href="/${lang}/tours/${escapeHtmlAttr(itemSlug(tour))}" style="color:#1A1A1A;text-decoration:none;">${escapeHtmlText(title)}</a></h3>
+          ${meta ? `<p style="font-size:12px;color:#1B3B2B;font-weight:600;margin:0 0 8px 0;">${meta}</p>` : ''}
+          <p style="font-size:14px;color:#555;line-height:1.5;margin:0;">${escapeHtmlText(desc)}</p>
+        </article>`;
+      })
+      .join('\n');
+
+    const renderServiceLinks = activeServicesList
+      .map((srv: any) => {
+        const title = lang === 'en' && srv.titleEn ? srv.titleEn : srv.title;
+        const desc = (lang === 'en' && srv.shortDescriptionEn ? srv.shortDescriptionEn : srv.shortDescription) || '';
+        const price = lang === 'en' && srv.priceInfoEn ? srv.priceInfoEn : srv.priceInfo;
+        return `<article style="background:#fff;border:1px solid rgba(0,0,0,0.08);border-radius:20px;padding:20px;">
+          <h3 style="margin:0 0 8px 0;font-size:18px;"><a href="/${lang}/tours/${escapeHtmlAttr(itemSlug(srv))}" style="color:#1A1A1A;text-decoration:none;">${escapeHtmlText(title)}</a></h3>
+          ${price ? `<p style="font-size:12px;color:#1B3B2B;font-weight:600;margin:0 0 8px 0;">${escapeHtmlText(price)}</p>` : ''}
+          ${desc ? `<p style="font-size:14px;color:#555;line-height:1.5;margin:0;">${escapeHtmlText(desc)}</p>` : ''}
+        </article>`;
+      })
+      .join('\n');
+
+    ssrRootFallback = `<div style="min-height:100vh;background:#F9F7F2;color:#1A1A1A;display:flex;flex-direction:column;">
+      ${renderFallbackHeader(`/${otherLang}/`)}
+      <main style="flex:1;max-width:1200px;width:100%;margin:0 auto;padding:32px 24px;">
+        <section style="margin-bottom:36px;">
+          <h1 style="font-size:36px;line-height:1.15;margin:0 0 12px 0;">${escapeHtmlText(heroHeadline)}</h1>
+          <p style="font-size:16px;color:#444;max-width:720px;line-height:1.6;margin:0;">${escapeHtmlText(heroAbout)}</p>
+        </section>
+        <section id="tours" style="margin-bottom:36px;">
+          <h2 style="font-size:24px;margin:0 0 16px 0;">${lang === 'en' ? 'Featured Private Tours' : 'რჩეული ტურები'}</h2>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;">${renderTourLinks}</div>
+        </section>
+        ${activeServicesList.length > 0 ? `<section id="services">
+          <h2 style="font-size:24px;margin:0 0 16px 0;">${lang === 'en' ? 'Transfers & Travel Services' : 'ტრანსფერი და სერვისები'}</h2>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;">${renderServiceLinks}</div>
+        </section>` : ''}
+      </main>
+      ${renderFallbackFooter()}
+    </div>`;
   }
 
   let updatedHtml = html;
@@ -538,10 +682,66 @@ function injectSeoMeta(html: string, req: express.Request, res: express.Response
 
   if (res.locals.notFound) {
     res.setHeader('X-Robots-Tag', 'noindex, nofollow');
-    pageTitle = lang === 'ka' ? `გვერდი ვერ მოიძებნა | ${brandName}` : `Page Not Found | ${brandName}`;
     updatedHtml = updatedHtml.replace(
       /<meta[^>]+name="robots"[^>]*\/?>/i,
       '<meta name="robots" content="noindex, nofollow" />'
+    );
+    updatedHtml = updatedHtml.replace(/<meta[^>]+name="keywords"[^>]*\/?>\s*/gi, '');
+    updatedHtml = updatedHtml.replace(/<script[^>]+id="seo-head-org"[^>]*>[\s\S]*?<\/script>\s*/gi, '');
+  } else {
+    updatedHtml = updatedHtml.replace(
+      /<meta[^>]+name="keywords"[^>]*\/?>/i,
+      `<meta name="keywords" content="${escapeHtmlAttr(pageKeywords)}" />`
+    );
+
+    const orgSchema = {
+      '@context': 'https://schema.org',
+      '@type': 'TravelAgency',
+      '@id': `${SITE_URL}/#organization`,
+      name: brandName,
+      url: homeUrl(lang),
+      logo: `${SITE_URL}/logo.png`,
+      image: `${SITE_URL}/og-image.png`,
+      description:
+        lang === 'en'
+          ? settings.aboutTextEn || 'Tailor-made private tours, airport transfers, and certified guide services across Georgia.'
+          : settings.aboutText || 'ინდივიდუალური ტურები, აეროპორტის ტრანსფერები და გიდის მომსახურება საქართველოში.',
+      telephone: officialPhoneClean,
+      email: officialEmail,
+      address: {
+        '@type': 'PostalAddress',
+        streetAddress: lang === 'en' ? '137 Baratashvili Street' : 'ბარათაშვილის ქ. 137',
+        addressLocality: lang === 'en' ? 'Kutaisi' : 'ქუთაისი',
+        addressRegion: 'Imereti',
+        postalCode: '4600',
+        addressCountry: 'GE'
+      },
+      geo: {
+        '@type': 'GeoCoordinates',
+        latitude: 42.2679,
+        longitude: 42.6946
+      },
+      openingHoursSpecification: {
+        '@type': 'OpeningHoursSpecification',
+        dayOfWeek: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
+        opens: '09:00',
+        closes: '21:00'
+      },
+      priceRange: '$$',
+      currenciesAccepted: 'GEL, USD, EUR',
+      paymentAccepted: 'Cash, Bank Transfer',
+      sameAs: [settings.googleBusinessUrl || 'https://share.google/ljHaCKoL7bDPdtIg3'],
+      areaServed: [
+        { '@type': 'Country', name: 'Georgia' },
+        { '@type': 'City', name: 'Kutaisi' },
+        { '@type': 'City', name: 'Tbilisi' },
+        { '@type': 'City', name: 'Batumi' }
+      ]
+    };
+
+    updatedHtml = updatedHtml.replace(
+      /<script[^>]+id="seo-head-org"[^>]*>[\s\S]*?<\/script>/i,
+      `<script type="application/ld+json" id="seo-head-org">${JSON.stringify(orgSchema).replace(/</g, '\\u003c')}</script>`
     );
   }
 
@@ -605,9 +805,10 @@ function injectSeoMeta(html: string, req: express.Request, res: express.Response
     ].join('\n    ');
 
     updatedHtml = updatedHtml.replace('</head>', `    ${dynamicSeoTags}${ssrTourJsonLd}\n  </head>`);
-    if (ssrRootFallback) {
-      updatedHtml = updatedHtml.replace('<div id="root"></div>', `<div id="root">${ssrRootFallback}</div>`);
-    }
+  }
+
+  if (ssrRootFallback) {
+    updatedHtml = updatedHtml.replace('<div id="root"></div>', `<div id="root">${ssrRootFallback}</div>`);
   }
 
   return updatedHtml;

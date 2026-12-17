@@ -10,11 +10,11 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   "whatsappNumber": "995595017390",
   "displayPhone": "+995 595 01 73 90",
   "phone": "+995 595 01 73 90",
-  "email": "info.ingeorgiatours@gmail.com",
+  "email": "info@ingeorgiatours.ge",
   "googleBusinessUrl": "https://share.google/ljHaCKoL7bDPdtIg3",
-  "location": "ქუთაისი, საქართველო",
-  "locationEn": "Kutaisi, Georgia",
-  "address": "ქუთაისი, საქართველო",
+  "location": "ბარათაშვილის ქ. 137, ქუთაისი 4600, საქართველო",
+  "locationEn": "137 Baratashvili Street, Kutaisi, 4600, Georgia",
+  "address": "137 Baratashvili Street, Kutaisi, 4600, GE",
   "workHours": "ყოველდღე: 09:00 - 21:00",
   "workingHours": "ყოველდღე: 09:00 - 21:00",
   "workHoursEn": "Everyday: 09:00 - 21:00 (GMT+4)",
@@ -175,12 +175,13 @@ export const DEFAULT_TOURS: Tour[] = [
 export const DEFAULT_SERVICES: Service[] = [
   {
     "id": "srv_1788020997081",
-    "title": "Airport Transfer",
+    "title": "ქუთაისის აეროპორტის ტრანსფერი — ქალაქის ცენტრი",
     "titleEn": "Airport Transfer from Kutaisi Airport to Kutaisi city center",
     "category": "transfer",
     "priceInfo": "80 ₾-დან",
-    "priceInfoEn": "From 70 GEL /",
-    "shortDescription": "",
+    "priceInfoEn": "From 70 GEL",
+    "shortDescription": "კომფორტული და პუნქტუალური კერძო ტრანსფერი ქუთაისის საერთაშორისო აეროპორტიდან ქუთაისის ცენტრში 24/7.",
+    "shortDescriptionEn": "Reliable 24/7 private transfer from Kutaisi International Airport (KUT) directly to your hotel or Kutaisi city center.",
     "features": [
       "კომფორტული ავტომობილი",
       "პუნქტუალური მომსახურება"

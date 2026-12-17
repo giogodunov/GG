@@ -13,7 +13,7 @@ export function generateWhatsAppLink(
   payload?: WhatsAppMessagePayload
 ): string {
   // Clean phone number safely: remove +, spaces, dashes, brackets
-  const cleanNumber = (rawPhoneNumber || '+995555123456').replace(/[^0-9]/g, '');
+  const cleanNumber = (rawPhoneNumber || '+995595017390').replace(/[^0-9]/g, '');
 
   const lines: string[] = [];
   lines.push('🇬🇪 გამარჯობა! მაინტერესებს ინფორმაცია / დაჯავშნა:');

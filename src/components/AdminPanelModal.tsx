@@ -680,11 +680,11 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
       brandName: settingsForm.brandName || 'InGeorgiaTours',
       tagline: settingsForm.tagline || 'აღმოაჩინე საქართველოს გამორჩეული კუთხეები',
       taglineEn: settingsForm.taglineEn || 'Discover Georgia’s Most Breathtaking Destinations',
-      displayPhone: settingsForm.displayPhone || settingsForm.phone || '+995 555 12 34 56',
-      phone: settingsForm.displayPhone || settingsForm.phone || '+995 555 12 34 56',
-      address: settingsForm.location || settingsForm.address || 'ქუთაისი, საქართველო',
-      location: settingsForm.location || settingsForm.address || 'ქუთაისი, საქართველო',
-      locationEn: settingsForm.locationEn || 'Kutaisi, Georgia',
+      displayPhone: settingsForm.displayPhone || settingsForm.phone || '+995 595 01 73 90',
+      phone: settingsForm.displayPhone || settingsForm.phone || '+995 595 01 73 90',
+      address: settingsForm.location || settingsForm.address || 'ბარათაშვილის ქ. 137, ქუთაისი 4600, საქართველო',
+      location: settingsForm.location || settingsForm.address || 'ბარათაშვილის ქ. 137, ქუთაისი 4600, საქართველო',
+      locationEn: settingsForm.locationEn || '137 Baratashvili Street, Kutaisi, 4600, Georgia',
       workingHours: settingsForm.workHours || settingsForm.workingHours || 'ყოველდღე: 09:00 - 21:00',
       workHours: settingsForm.workHours || settingsForm.workingHours || 'ყოველდღე: 09:00 - 21:00',
       workHoursEn: settingsForm.workHoursEn || 'Everyday: 09:00 - 21:00 (GMT+4)',
@@ -2472,11 +2472,11 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                       required
                       value={settingsForm.whatsappNumber}
                       onChange={(e) => setSettingsForm({ ...settingsForm, whatsappNumber: e.target.value })}
-                      placeholder="995555123456 (მხოლოდ ციფრები ქვეყნის კოდით)"
+                      placeholder="995595017390 (მხოლოდ ციფრები ქვეყნის კოდით)"
                       className="w-full px-3.5 py-2.5 text-xs bg-white border border-stone-200 rounded-xl focus:ring-1 focus:ring-amber-500"
                     />
                     <p className="text-[11px] text-stone-500 mt-1">
-                      მიუთითეთ ციფრები პლიუსის და სფეისების გარეშე (მაგ: 995555123456)
+                      მიუთითეთ ციფრები პლიუსის და სფეისების გარეშე (მაგ: 995595017390)
                     </p>
                   </div>
                 </div>
@@ -2502,7 +2502,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                             phone: e.target.value
                           })
                         }
-                        placeholder="+995 555 12 34 56"
+                        placeholder="+995 595 01 73 90"
                         className="w-full px-3.5 py-2 text-xs bg-white border border-stone-200 rounded-xl"
                       />
                     </div>

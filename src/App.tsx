@@ -168,7 +168,7 @@ const LocalizedView: React.FC<LocalizedViewProps> = ({
     let nextPath: string;
     if (segments[1] === 'en' || segments[1] === 'ka') {
       segments[1] = nextLang;
-      nextPath = segments.join('/') || `/${nextLang}/`;
+      nextPath = segments.length <= 2 || !segments[2] ? `/${nextLang}/` : segments.join('/');
     } else {
       nextPath = `/${nextLang}/`;
     }

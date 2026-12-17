@@ -107,7 +107,7 @@ export const BookingFormModal: React.FC<BookingFormModalProps> = ({
     }, 2500);
   };
 
-  const safeWhatsAppNumber = (settings?.whatsappNumber || '+995555123456').replace(/[^0-9]/g, '');
+  const safeWhatsAppNumber = (settings?.whatsappNumber || '+995595017390').replace(/[^0-9]/g, '');
 
   return (
     <div

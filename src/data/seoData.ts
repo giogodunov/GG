@@ -16,8 +16,8 @@ export const SEO_FAQS: FaqItem[] = [
     id: 'faq-1',
     question: 'როგორ ხდება ტურის ან ტრანსფერის დაჯავშნა?',
     questionEn: 'How can I book a tour or airport transfer?',
-    answer: 'დაჯავშნა არის უმარტივესი: შეგიძლიათ დაგვიკავშირდეთ პირდაპირ WhatsApp-ში (+995 555 12 34 56) ან შეავსოთ საიტზე განთავსებული სწრაფი ფორმა. ჩვენ მყისიერად დავაზუსტებთ თარიღს, ადამიანების რაოდენობას და დავადასტურებთ თქვენს ჯავშანს წინასწარი რთული ბიუროკრატიის გარეშე.',
-    answerEn: 'Booking is simple and fast: you can message us directly on WhatsApp (+995 555 12 34 56) or fill out the quick inquiry form on our website. We will confirm dates, group size, and itinerary details immediately without complicated procedures.',
+    answer: 'დაჯავშნა არის უმარტივესი: შეგიძლიათ დაგვიკავშირდეთ პირდაპირ WhatsApp-ში (+995 595 01 73 90) ან შეავსოთ საიტზე განთავსებული სწრაფი ფორმა. ჩვენ მყისიერად დავაზუსტებთ თარიღს, ადამიანების რაოდენობას და დავადასტურებთ თქვენს ჯავშანს წინასწარი რთული ბიუროკრატიის გარეშე.',
+    answerEn: 'Booking is simple and fast: you can message us directly on WhatsApp (+995 595 01 73 90) or fill out the quick inquiry form on our website. We will confirm dates, group size, and itinerary details immediately without complicated procedures.',
     category: 'booking'
   },
   {

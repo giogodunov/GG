@@ -223,11 +223,26 @@ export function loadSettings(): SiteSettings {
     }
     const parsed = JSON.parse(raw);
 
+    const normalizedLocation =
+      !parsed.location || parsed.location === 'ქუთაისი, საქართველო'
+        ? DEFAULT_SETTINGS.location
+        : parsed.location;
+    const normalizedLocationEn =
+      !parsed.locationEn || parsed.locationEn === 'Kutaisi, Georgia'
+        ? DEFAULT_SETTINGS.locationEn
+        : parsed.locationEn;
+    const normalizedEmail =
+      !parsed.email || parsed.email === 'info.ingeorgiatours@gmail.com'
+        ? DEFAULT_SETTINGS.email
+        : parsed.email;
+
     return {
       ...DEFAULT_SETTINGS,
       ...parsed,
-      location: parsed.location || DEFAULT_SETTINGS.location,
-      locationEn: parsed.locationEn || DEFAULT_SETTINGS.locationEn,
+      email: normalizedEmail,
+      location: normalizedLocation,
+      locationEn: normalizedLocationEn,
+      address: parsed.address && parsed.address !== 'ქუთაისი, საქართველო' ? parsed.address : DEFAULT_SETTINGS.address,
       displayPhone: parsed.displayPhone || parsed.phone || DEFAULT_SETTINGS.displayPhone,
       phone: parsed.phone || parsed.displayPhone || DEFAULT_SETTINGS.phone,
       whatsappNumber: parsed.whatsappNumber || DEFAULT_SETTINGS.whatsappNumber,
@@ -308,10 +323,15 @@ export async function fetchServerData(): Promise<{
       const json = await res.json();
       if (json.success && json.data) {
         if (json.data.settings) {
+          const s = json.data.settings;
           json.data.settings = {
             ...DEFAULT_SETTINGS,
-            ...json.data.settings,
-            googleBusinessUrl: json.data.settings.googleBusinessUrl || DEFAULT_SETTINGS.googleBusinessUrl || 'https://share.google/ljHaCKoL7bDPdtIg3'
+            ...s,
+            email: !s.email || s.email === 'info.ingeorgiatours@gmail.com' ? DEFAULT_SETTINGS.email : s.email,
+            location: !s.location || s.location === 'ქუთაისი, საქართველო' ? DEFAULT_SETTINGS.location : s.location,
+            locationEn: !s.locationEn || s.locationEn === 'Kutaisi, Georgia' ? DEFAULT_SETTINGS.locationEn : s.locationEn,
+            address: s.address && s.address !== 'ქუთაისი, საქართველო' ? s.address : DEFAULT_SETTINGS.address,
+            googleBusinessUrl: s.googleBusinessUrl || DEFAULT_SETTINGS.googleBusinessUrl || 'https://share.google/ljHaCKoL7bDPdtIg3'
           };
           localStorage.setItem(SETTINGS_KEY, JSON.stringify(json.data.settings));
         }
