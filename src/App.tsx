@@ -32,6 +32,7 @@ import { SectionCoverKey } from './components/SectionCoverCustomizer';
 import { Compass, PlusCircle, Settings, Image as ImageIcon, ArrowLeft } from 'lucide-react';
 import { formatImageUrl, getObjectPositionStyle } from './utils/imageHelper';
 import { TourDetailPage } from './components/TourDetailPage';
+import { ContactPage } from './components/ContactPage';
 import { itemSlug } from './data/slugs';
 
 // Code-split secondary modals so initial bundle loads fast
@@ -67,11 +68,24 @@ interface SharedAppData {
       sectionCover?: SectionCoverKey;
     }>
   >;
+  onSubmitInquiry: (inquiryData: {
+    customerName: string;
+    phone: string;
+    email?: string;
+    preferredContact: 'whatsapp' | 'call' | 'email';
+    itemType: 'tour' | 'service' | 'general';
+    itemTitle: string;
+    itemId?: string;
+    preferredDate?: string;
+    peopleCount?: number;
+    notes?: string;
+  }) => void;
 }
 
 interface LocalizedViewProps extends SharedAppData {
   routeLang: Language;
   isDetailRoute?: boolean;
+  isContactRoute?: boolean;
   isNotFoundRoute?: boolean;
 }
 
@@ -88,6 +102,20 @@ const RootRoute: React.FC<SharedAppData> = (sharedData) => {
   return <Navigate to="/en/" replace />;
 };
 
+const ContactRedirectRoute: React.FC<SharedAppData> = (sharedData) => {
+  const location = useLocation();
+  const params = new URLSearchParams(location.search);
+  const hashLower = location.hash.toLowerCase();
+  const isAdminUrl = params.has('admin') || hashLower === '#admin' || hashLower === '#geoadmin';
+  const targetLang: Language = params.get('lang') === 'ka' ? 'ka' : 'en';
+
+  if (isAdminUrl) {
+    return <LocalizedView routeLang={targetLang} isContactRoute {...sharedData} />;
+  }
+
+  return <Navigate to={`/${targetLang}/contact`} replace />;
+};
+
 const DetailRoute: React.FC<SharedAppData> = (sharedData) => {
   const { lang } = useParams<{ lang?: string }>();
   if (lang !== 'en' && lang !== 'ka') {
@@ -99,6 +127,7 @@ const DetailRoute: React.FC<SharedAppData> = (sharedData) => {
 const LocalizedView: React.FC<LocalizedViewProps> = ({
   routeLang,
   isDetailRoute = false,
+  isContactRoute = false,
   isNotFoundRoute = false,
   tours,
   services,
@@ -108,7 +137,8 @@ const LocalizedView: React.FC<LocalizedViewProps> = ({
   isAdminAuthorized,
   newInquiriesCount,
   setBookingModal,
-  setAdminModal
+  setAdminModal,
+  onSubmitInquiry
 }) => {
   const { slug } = useParams<{ slug?: string }>();
   const navigate = useNavigate();
@@ -124,6 +154,12 @@ const LocalizedView: React.FC<LocalizedViewProps> = ({
   useEffect(() => {
     saveLanguage(routeLang);
   }, [routeLang]);
+
+  useEffect(() => {
+    if (isContactRoute || isDetailRoute) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, [isContactRoute, isDetailRoute, slug]);
 
   const adminSearch = useMemo(() => {
     const p = new URLSearchParams(location.search);
@@ -151,6 +187,11 @@ const LocalizedView: React.FC<LocalizedViewProps> = ({
 
   const handleSelectItemPage = (item: Tour | Service) => {
     navigate(`/${language}/tours/${itemSlug(item)}${adminSearch}`);
+  };
+
+  const handleOpenContactPage = () => {
+    setActiveNavSection('contact');
+    navigate(`/${language}/contact${adminSearch}`);
   };
 
   const handleCloseDetailPage = (scrollToSection?: string) => {
@@ -217,6 +258,7 @@ const LocalizedView: React.FC<LocalizedViewProps> = ({
         tours={tours}
         language={language}
         activeItem={activeItem}
+        isContact={isContactRoute}
         isAdmin={isAdminAuthorized}
         isNotFound={isNotFound}
       />
@@ -235,10 +277,16 @@ const LocalizedView: React.FC<LocalizedViewProps> = ({
             }
           })
         }
+        onOpenContactPage={handleOpenContactPage}
+        isContactActive={isContactRoute}
         activeSection={activeNavSection}
         onSelectSection={(sectionId) => {
           setActiveNavSection(sectionId);
-          if (activeItem || isNotFound) {
+          if (sectionId === 'contact') {
+            handleOpenContactPage();
+            return;
+          }
+          if (activeItem || isNotFound || isContactRoute) {
             handleCloseDetailPage(sectionId);
           }
         }}
@@ -320,6 +368,16 @@ const LocalizedView: React.FC<LocalizedViewProps> = ({
             />
           </div>
         </main>
+      ) : isContactRoute ? (
+        <ContactPage
+          settings={settings}
+          tours={tours}
+          services={services}
+          language={language}
+          onBackToHome={() => handleCloseDetailPage('tours')}
+          onSelectItem={handleSelectItemPage}
+          onSubmitInquiry={onSubmitInquiry}
+        />
       ) : (
         <>
           {/* Hero Minimal */}
@@ -550,6 +608,7 @@ const LocalizedView: React.FC<LocalizedViewProps> = ({
             }
           })
         }
+        onOpenContactPage={handleOpenContactPage}
         language={language}
         isAdminAuthorized={isAdminAuthorized}
       />
@@ -751,15 +810,19 @@ export default function App() {
     isAdminAuthorized,
     newInquiriesCount,
     setBookingModal,
-    setAdminModal
+    setAdminModal,
+    onSubmitInquiry: handleCreateInquiry
   };
 
   return (
     <>
       <Routes>
         <Route path="/" element={<RootRoute {...sharedData} />} />
+        <Route path="/contact" element={<ContactRedirectRoute {...sharedData} />} />
         <Route path="/en" element={<LocalizedView routeLang="en" {...sharedData} />} />
         <Route path="/ka" element={<LocalizedView routeLang="ka" {...sharedData} />} />
+        <Route path="/en/contact" element={<LocalizedView routeLang="en" isContactRoute {...sharedData} />} />
+        <Route path="/ka/contact" element={<LocalizedView routeLang="ka" isContactRoute {...sharedData} />} />
         <Route path="/:lang/tours/:slug" element={<DetailRoute {...sharedData} />} />
         <Route
           path="*"

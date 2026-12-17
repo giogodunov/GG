@@ -10,6 +10,7 @@ interface ContactSectionProps {
   settings: SiteSettings;
   onOpenAdmin: (tab?: 'services' | 'tours' | 'guides' | 'inquiries' | 'settings', sectionCover?: SectionCoverKey) => void;
   onOpenBooking: () => void;
+  onOpenContactPage?: () => void;
   language: Language;
   isAdminAuthorized?: boolean;
 }
@@ -18,6 +19,7 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
   settings,
   onOpenAdmin,
   onOpenBooking,
+  onOpenContactPage,
   language,
   isAdminAuthorized = false
 }) => {
@@ -211,6 +213,21 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
                   </li>
                 );
               })()}
+              <li>
+                <a
+                  href={`/${language}/contact`}
+                  id="footer-contact-page-link"
+                  onClick={(e) => {
+                    if (onOpenContactPage) {
+                      e.preventDefault();
+                      onOpenContactPage();
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 font-semibold hover:text-amber-300 underline underline-offset-4 transition-colors"
+                >
+                  <span>{language === 'en' ? 'Contact Page & Inquiry Form' : 'კონტაქტის გვერდი და ფორმა'}</span>
+                </a>
+              </li>
             </ul>
           </div>
 

@@ -9,6 +9,7 @@ const app = express();
 const PORT = 3000;
 const SITE_URL = 'https://ingeorgiatours.ge';
 const homeUrl = (lang: string) => `${SITE_URL}/${lang}/`;
+const contactUrl = (lang: string) => `${SITE_URL}/${lang}/contact`;
 const itemUrl = (lang: string, item: any) => `${SITE_URL}/${lang}/tours/${itemSlug(item)}`;
 
 // High body limits for image uploads
@@ -386,12 +387,22 @@ app.get('/', (req, res, next) => {
   return res.redirect(301, `/${lang}/`);
 });
 
-// Enforce trailing-slash canonical redirects so /en, /ka, and /en/tours/:slug/ never duplicate canonical 200 URLs
+app.get(['/contact', '/contact/'], (req, res, next) => {
+  if (Object.prototype.hasOwnProperty.call(req.query, 'admin')) return next();
+  const lang = req.query.lang === 'ka' ? 'ka' : 'en';
+  return res.redirect(301, `/${lang}/contact`);
+});
+
+// Enforce trailing-slash canonical redirects so /en, /ka, /en/contact/, and /en/tours/:slug/ never duplicate canonical 200 URLs
 app.use((req, res, next) => {
   if (req.method !== 'GET' && req.method !== 'HEAD') return next();
   if (Object.prototype.hasOwnProperty.call(req.query, 'admin')) return next();
   if (req.path === '/en' || req.path === '/ka') {
     return res.redirect(301, `${req.path}/`);
+  }
+  const trailingContactMatch = req.path.match(/^\/(en|ka)\/contact\/$/i);
+  if (trailingContactMatch) {
+    return res.redirect(301, `/${trailingContactMatch[1].toLowerCase()}/contact`);
   }
   const trailingItemMatch = req.path.match(/^\/(en|ka)\/tours\/([^/]+)\/$/i);
   if (trailingItemMatch) {
@@ -424,7 +435,9 @@ app.get('/sitemap.xml', (req, res) => {
 
   const entries = [
     entry(homeUrl('en'), homeUrl('en'), homeUrl('ka')),
-    entry(homeUrl('ka'), homeUrl('en'), homeUrl('ka'))
+    entry(homeUrl('ka'), homeUrl('en'), homeUrl('ka')),
+    entry(contactUrl('en'), contactUrl('en'), contactUrl('ka')),
+    entry(contactUrl('ka'), contactUrl('en'), contactUrl('ka'))
   ];
   getActiveItems().forEach((item: any) => {
     const en = itemUrl('en', item);
@@ -494,11 +507,12 @@ function injectSeoMeta(html: string, req: express.Request, res: express.Response
     return adminHtml;
   }
 
-  const m = req.path.match(/^\/(en|ka)(?:\/tours\/([^/]+))?\/?$/i);
+  const m = req.path.match(/^\/(en|ka)(?:\/(contact)|\/tours\/([^/]+))?\/?$/i);
   const lang = m ? (m[1].toLowerCase() as 'en' | 'ka') : req.query.lang === 'ka' ? 'ka' : 'en';
   const otherLang = lang === 'en' ? 'ka' : 'en';
+  const isContact = Boolean(m && m[2]);
   let slug = '';
-  try { slug = m && m[2] ? decodeURIComponent(m[2]) : ''; } catch { slug = ''; }
+  try { slug = m && m[3] ? decodeURIComponent(m[3]) : ''; } catch { slug = ''; }
   const activeItems = getActiveItems();
   const activeItem = slug ? activeItems.find((x: any) => itemSlug(x) === slug) : null;
   if ((slug && !activeItem) || (!m && req.path !== '/')) res.locals.notFound = true;
@@ -535,6 +549,7 @@ function injectSeoMeta(html: string, req: express.Request, res: express.Response
         <nav aria-label="Main navigation" style="display:flex;flex-wrap:wrap;align-items:center;gap:16px;font-size:13px;">
           <a href="/${lang}/#tours" style="color:#E7F3EC;text-decoration:none;">${lang === 'en' ? 'Tours' : 'ტურები'}</a>
           <a href="/${lang}/#services" style="color:#E7F3EC;text-decoration:none;">${lang === 'en' ? 'Services' : 'სერვისები'}</a>
+          <a href="/${lang}/contact" style="color:#E7F3EC;text-decoration:none;">${lang === 'en' ? 'Contact' : 'კონტაქტი'}</a>
           <a href="${escapeHtmlAttr(switchHref)}" style="color:#FCD34D;text-decoration:none;font-weight:700;">${lang === 'en' ? 'GE / ქართული' : 'EN / English'}</a>
           <a href="tel:${escapeHtmlAttr(officialPhoneClean)}" style="color:#fff;text-decoration:none;">${escapeHtmlText(officialPhoneDisplay)}</a>
         </nav>
@@ -547,6 +562,7 @@ function injectSeoMeta(html: string, req: express.Request, res: express.Response
           <strong>${escapeHtmlText(brandName)}</strong> — ${escapeHtmlText(addressText)}
         </div>
         <div>
+          <a href="/${lang}/contact" style="color:#1B3B2B;margin-right:16px;">${lang === 'en' ? 'Contact Page' : 'კონტაქტის გვერდი'}</a>
           <a href="tel:${escapeHtmlAttr(officialPhoneClean)}" style="color:#1B3B2B;margin-right:16px;">${escapeHtmlText(officialPhoneDisplay)}</a>
           <a href="mailto:${escapeHtmlAttr(officialEmail)}" style="color:#1B3B2B;">${escapeHtmlText(officialEmail)}</a>
         </div>
@@ -649,6 +665,67 @@ function injectSeoMeta(html: string, req: express.Request, res: express.Response
           ${itemBullets.length > 0 ? `<ul style="padding-left:20px;margin:0 0 24px 0;line-height:1.7;">${itemBullets.map((h) => `<li>${escapeHtmlText(h)}</li>`).join('')}</ul>` : ''}
           <a href="https://wa.me/${escapeHtmlAttr(cleanWa)}" style="display:inline-block;background:#25D366;color:#fff;padding:12px 20px;border-radius:12px;text-decoration:none;font-weight:700;font-size:13px;">${lang === 'en' ? 'Order via WhatsApp' : 'WhatsApp-ით დაჯავშნა'}</a>
         </article>
+      </main>
+      ${renderFallbackFooter()}
+    </div>`;
+  } else if (isContact) {
+    enUrl = contactUrl('en');
+    kaUrl = contactUrl('ka');
+    canonicalUrl = lang === 'ka' ? kaUrl : enUrl;
+    pageTitle =
+      lang === 'en'
+        ? `Contact Us | ${brandName} — Kutaisi, Georgia`
+        : `კონტაქტი | ${brandName} — ქუთაისი, საქართველო`;
+    pageDescription =
+      lang === 'en'
+        ? `Contact ${brandName} at 137 Baratashvili St, Kutaisi. Call or WhatsApp +995 595 01 73 90 or email info@ingeorgiatours.ge for private tours & transfers.`
+        : `დაუკავშირდით ${brandName}-ს ქუთაისში (ბარათაშვილის ქ. 137). ტელ/WhatsApp: +995 595 01 73 90, ელ-ფოსტა: info@ingeorgiatours.ge — ტურები და ტრანსფერები.`;
+    pageKeywords =
+      lang === 'en'
+        ? 'Contact InGeorgiaTours, Kutaisi tours contact, Georgia private driver WhatsApp, info@ingeorgiatours.ge, Kutaisi airport transfer booking'
+        : 'InGeorgiaTours კონტაქტი, ტურები ქუთაისი ტელეფონი, აეროპორტის ტრანსფერი დაჯავშნა, WhatsApp +995 595 01 73 90';
+
+    const contactSchema = {
+      '@context': 'https://schema.org',
+      '@type': 'ContactPage',
+      name: pageTitle,
+      description: pageDescription,
+      url: canonicalUrl,
+      mainEntity: { '@id': `${SITE_URL}/#organization` }
+    };
+    ssrTourJsonLd = `\n    <script type="application/ld+json" id="seo-head-contact">${JSON.stringify(contactSchema).replace(/</g, '\\u003c')}</script>`;
+
+    const workHoursText =
+      lang === 'en'
+        ? settings.workHoursEn || settings.workHours || 'Everyday: 09:00 - 21:00 (GMT+4)'
+        : settings.workHours || 'ყოველდღე: 09:00 - 21:00';
+    const googleUrl = settings.googleBusinessUrl || 'https://share.google/ljHaCKoL7bDPdtIg3';
+    const popularTourLinks = tours
+      .filter((x: any) => x && x.isActive && x.id)
+      .slice(0, 4)
+      .map((tour: any) => {
+        const tTitle = lang === 'en' && tour.titleEn ? tour.titleEn : tour.title;
+        return `<li><a href="/${lang}/tours/${escapeHtmlAttr(itemSlug(tour))}" style="color:#1B3B2B;">${escapeHtmlText(tTitle)}</a></li>`;
+      })
+      .join('');
+
+    ssrRootFallback = `<div style="min-height:100vh;background:#F9F7F2;color:#1A1A1A;display:flex;flex-direction:column;">
+      ${renderFallbackHeader(`/${otherLang}/contact`)}
+      <main style="flex:1;max-width:960px;width:100%;margin:32px auto;padding:0 24px;">
+        <p style="margin-bottom:16px;"><a href="/${lang}/" style="color:#1B3B2B;font-size:13px;font-weight:600;text-decoration:none;">← ${lang === 'en' ? 'Back to Home' : 'მთავარ გვერდზე დაბრუნება'}</a></p>
+        <section style="background:#fff;border:1px solid rgba(0,0,0,0.08);border-radius:24px;padding:32px;">
+          <h1 style="font-size:34px;line-height:1.2;margin:0 0 12px 0;">${lang === 'en' ? 'Contact InGeorgiaTours' : 'დაგვიკავშირდით — InGeorgiaTours'}</h1>
+          <p style="font-size:16px;line-height:1.65;color:#444;margin:0 0 24px 0;">${escapeHtmlText(pageDescription)}</p>
+          <ul style="list-style:none;padding:0;margin:0 0 24px 0;line-height:2;">
+            <li><strong>${lang === 'en' ? 'Phone / WhatsApp' : 'ტელეფონი / WhatsApp'}:</strong> <a href="tel:${escapeHtmlAttr(officialPhoneClean)}" style="color:#1B3B2B;">${escapeHtmlText(officialPhoneDisplay)}</a></li>
+            <li><strong>Email:</strong> <a href="mailto:${escapeHtmlAttr(officialEmail)}" style="color:#1B3B2B;">${escapeHtmlText(officialEmail)}</a></li>
+            <li><strong>${lang === 'en' ? 'Address' : 'მისამართი'}:</strong> ${escapeHtmlText(addressText)}</li>
+            <li><strong>${lang === 'en' ? 'Hours' : 'სამუშაო საათები'}:</strong> ${escapeHtmlText(workHoursText)}</li>
+            <li><a href="${escapeHtmlAttr(googleUrl)}" target="_blank" rel="noopener noreferrer" style="color:#1B3B2B;">${lang === 'en' ? 'Google Business Profile & Reviews (5.0 ★)' : 'Google ბიზნეს პროფილი და შეფასებები (5.0 ★)'}</a></li>
+          </ul>
+          <a href="https://wa.me/${escapeHtmlAttr(cleanWa)}" style="display:inline-block;background:#25D366;color:#fff;padding:12px 20px;border-radius:12px;text-decoration:none;font-weight:700;font-size:13px;">${lang === 'en' ? 'Chat on WhatsApp' : 'WhatsApp ჩატი'}</a>
+          ${popularTourLinks ? `<h2 style="font-size:20px;margin:28px 0 12px 0;">${lang === 'en' ? 'Popular Tours & Transfers' : 'პოპულარული ტურები და ტრანსფერები'}</h2><ul style="padding-left:20px;line-height:1.8;">${popularTourLinks}</ul>` : ''}
+        </section>
       </main>
       ${renderFallbackFooter()}
     </div>`;

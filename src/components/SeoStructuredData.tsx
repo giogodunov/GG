@@ -8,6 +8,7 @@ interface SeoStructuredDataProps {
   tours: Tour[];
   language: Language;
   activeItem?: Tour | Service | null;
+  isContact?: boolean;
   isAdmin?: boolean;
   isNotFound?: boolean;
 }
@@ -17,6 +18,7 @@ export const SeoStructuredData: React.FC<SeoStructuredDataProps> = ({
   tours,
   language,
   activeItem,
+  isContact = false,
   isAdmin = false,
   isNotFound = false
 }) => {
@@ -56,6 +58,13 @@ export const SeoStructuredData: React.FC<SeoStructuredDataProps> = ({
     const trimmedDesc = rawDesc.length > 160 ? `${rawDesc.slice(0, 157).trimEnd()}...` : rawDesc;
     pageTitle = `${itemTitle} | ${siteBrand}`;
     pageDesc = trimmedDesc;
+  } else if (isContact) {
+    pageTitle = isEn
+      ? `Contact Us | ${siteBrand} — Kutaisi, Georgia`
+      : `კონტაქტი | ${siteBrand} — ქუთაისი, საქართველო`;
+    pageDesc = isEn
+      ? `Contact ${siteBrand} at 137 Baratashvili St, Kutaisi. Call or WhatsApp +995 595 01 73 90 or email info@ingeorgiatours.ge for private tours & transfers.`
+      : `დაუკავშირდით ${siteBrand}-ს ქუთაისში (ბარათაშვილის ქ. 137). ტელ/WhatsApp: +995 595 01 73 90, ელ-ფოსტა: info@ingeorgiatours.ge — ტურები და ტრანსფერები.`;
   } else {
     pageTitle = isEn
       ? `${siteBrand} | Private Tours, Transfers & Travel in Georgia`
@@ -74,9 +83,13 @@ export const SeoStructuredData: React.FC<SeoStructuredDataProps> = ({
       ]
         .filter(Boolean)
         .join(', ')
-    : isEn
-      ? 'InGeorgiaTours, private tours Georgia, Kutaisi airport transfer, Kazbegi tour, Svaneti tour, Martvili Canyon, Prometheus Cave, guided excursions Georgia, private driver Georgia'
-      : 'InGeorgiaTours, ტურები საქართველოში, კერძო ტურები, გიდის მომსახურება, ქუთაისის აეროპორტის ტრანსფერი, ყაზბეგის ტური, პრომეთეს მღვიმე, მარტვილის კანიონი';
+    : isContact
+      ? isEn
+        ? 'Contact InGeorgiaTours, Kutaisi tours contact, Georgia private driver WhatsApp, info@ingeorgiatours.ge, Kutaisi airport transfer booking'
+        : 'InGeorgiaTours კონტაქტი, ტურები ქუთაისი ტელეფონი, აეროპორტის ტრანსფერი დაჯავშნა, WhatsApp +995 595 01 73 90'
+      : isEn
+        ? 'InGeorgiaTours, private tours Georgia, Kutaisi airport transfer, Kazbegi tour, Svaneti tour, Martvili Canyon, Prometheus Cave, guided excursions Georgia, private driver Georgia'
+        : 'InGeorgiaTours, ტურები საქართველოში, კერძო ტურები, გიდის მომსახურება, ქუთაისის აეროპორტის ტრანსფერი, ყაზბეგის ტური, პრომეთეს მღვიმე, მარტვილის კანიონი';
 
   const officialPhone = (settings.displayPhone || settings.phone || '+995595017390').replace(/\s+/g, '');
   const officialEmail =
@@ -92,8 +105,16 @@ export const SeoStructuredData: React.FC<SeoStructuredDataProps> = ({
     return `${siteOrigin}${img.startsWith('/') ? '' : '/'}${img}`;
   };
 
-  const enUrl = activeItem ? `${siteOrigin}/en/tours/${itemSlug(activeItem)}` : `${siteOrigin}/en/`;
-  const kaUrl = activeItem ? `${siteOrigin}/ka/tours/${itemSlug(activeItem)}` : `${siteOrigin}/ka/`;
+  const enUrl = activeItem
+    ? `${siteOrigin}/en/tours/${itemSlug(activeItem)}`
+    : isContact
+      ? `${siteOrigin}/en/contact`
+      : `${siteOrigin}/en/`;
+  const kaUrl = activeItem
+    ? `${siteOrigin}/ka/tours/${itemSlug(activeItem)}`
+    : isContact
+      ? `${siteOrigin}/ka/contact`
+      : `${siteOrigin}/ka/`;
   const canonicalUrl = isEn ? enUrl : kaUrl;
   const currentOgImage = activeItem ? resolveOgImage(activeItem.imageUrl) : defaultOgImage;
 
@@ -242,6 +263,8 @@ export const SeoStructuredData: React.FC<SeoStructuredDataProps> = ({
       if (headTripsScript) headTripsScript.textContent = '';
       const ssrTourScript = document.getElementById('seo-ssr-tour');
       if (ssrTourScript) ssrTourScript.textContent = '';
+      const headContactScript = document.getElementById('seo-head-contact');
+      if (headContactScript) headContactScript.remove();
     } else {
       upsertMeta('name', 'keywords', pageKeywords);
       upsertMeta('property', 'og:url', canonicalUrl);
@@ -268,10 +291,32 @@ export const SeoStructuredData: React.FC<SeoStructuredDataProps> = ({
         document.head.appendChild(headTripsScript);
       }
       headTripsScript.textContent = JSON.stringify(tripsData);
+
+      if (isContact) {
+        let headContactScript = document.getElementById('seo-head-contact');
+        if (!headContactScript) {
+          headContactScript = document.createElement('script');
+          headContactScript.setAttribute('type', 'application/ld+json');
+          headContactScript.id = 'seo-head-contact';
+          document.head.appendChild(headContactScript);
+        }
+        headContactScript.textContent = JSON.stringify({
+          '@context': 'https://schema.org',
+          '@type': 'ContactPage',
+          name: pageTitle,
+          description: pageDesc,
+          url: canonicalUrl,
+          mainEntity: { '@id': `${siteOrigin}/#organization` }
+        });
+      } else {
+        const headContactScript = document.getElementById('seo-head-contact');
+        if (headContactScript) headContactScript.remove();
+      }
     }
   }, [
     language,
     isEn,
+    isContact,
     pageTitle,
     pageDesc,
     pageKeywords,

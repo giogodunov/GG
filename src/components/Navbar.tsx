@@ -9,6 +9,8 @@ interface NavbarProps {
   newInquiriesCount: number;
   onOpenAdmin: (tab?: 'tours' | 'services' | 'inquiries' | 'settings') => void;
   onOpenContact: () => void;
+  onOpenContactPage?: () => void;
+  isContactActive?: boolean;
   activeSection: string;
   onSelectSection: (section: string) => void;
   language: Language;
@@ -21,6 +23,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   newInquiriesCount,
   onOpenAdmin,
   onOpenContact,
+  onOpenContactPage,
+  isContactActive = false,
   activeSection,
   onSelectSection,
   language,
@@ -47,8 +51,13 @@ export const Navbar: React.FC<NavbarProps> = ({
   ];
 
   const handleNavClick = (id: string) => {
-    onSelectSection(id);
     setMobileMenuOpen(false);
+    if (id === 'contact' && onOpenContactPage) {
+      onSelectSection('contact');
+      onOpenContactPage();
+      return;
+    }
+    onSelectSection(id);
     const element = document.getElementById(id);
     if (element) {
       element.scrollIntoView({ behavior: 'smooth' });
@@ -77,20 +86,46 @@ export const Navbar: React.FC<NavbarProps> = ({
 
         {/* Desktop Navigation Links */}
         <nav className="hidden md:flex flex-1 justify-center items-center gap-3 lg:gap-6 xl:gap-10 text-[11px] lg:text-xs uppercase tracking-wider lg:tracking-widest text-emerald-100/80 font-medium px-2 lg:px-4">
-          {navItems.map((item) => (
-            <button
-              key={item.id}
-              id={`nav-link-${item.id}`}
-              onClick={() => handleNavClick(item.id)}
-              className={`transition-colors cursor-pointer hover:text-white ${
-                activeSection === item.id
-                  ? 'text-white font-bold border-b-2 border-amber-400 pb-0.5'
-                  : ''
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
+          {navItems.map((item) => {
+            const isActive =
+              item.id === 'contact'
+                ? isContactActive || activeSection === 'contact'
+                : !isContactActive && activeSection === item.id;
+            if (item.id === 'contact' && onOpenContactPage) {
+              return (
+                <a
+                  key={item.id}
+                  id={`nav-link-${item.id}`}
+                  href={`/${language}/contact`}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    handleNavClick(item.id);
+                  }}
+                  className={`transition-colors cursor-pointer hover:text-white ${
+                    isActive
+                      ? 'text-white font-bold border-b-2 border-amber-400 pb-0.5'
+                      : ''
+                  }`}
+                >
+                  {item.label}
+                </a>
+              );
+            }
+            return (
+              <button
+                key={item.id}
+                id={`nav-link-${item.id}`}
+                onClick={() => handleNavClick(item.id)}
+                className={`transition-colors cursor-pointer hover:text-white ${
+                  isActive
+                    ? 'text-white font-bold border-b-2 border-amber-400 pb-0.5'
+                    : ''
+                }`}
+              >
+                {item.label}
+              </button>
+            );
+          })}
         </nav>
 
         {/* Action Controls */}
@@ -224,19 +259,44 @@ export const Navbar: React.FC<NavbarProps> = ({
         className="md:hidden border-t border-emerald-900/50 bg-[#1B3B2B] px-4 pt-3 pb-6 space-y-3 shadow-lg"
       >
         <div className="flex flex-col space-y-2">
-          {navItems.map((item) => (
-            <button
-              key={item.id}
-              onClick={() => handleNavClick(item.id)}
-              className={`text-left px-3 py-2 rounded-xl text-xs uppercase tracking-widest font-semibold ${
-                activeSection === item.id
-                  ? 'bg-white/15 text-white font-bold'
-                  : 'text-emerald-100/80 hover:bg-white/10'
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
+          {navItems.map((item) => {
+            const isActive =
+              item.id === 'contact'
+                ? isContactActive || activeSection === 'contact'
+                : !isContactActive && activeSection === item.id;
+            if (item.id === 'contact' && onOpenContactPage) {
+              return (
+                <a
+                  key={item.id}
+                  href={`/${language}/contact`}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    handleNavClick(item.id);
+                  }}
+                  className={`text-left px-3 py-2 rounded-xl text-xs uppercase tracking-widest font-semibold ${
+                    isActive
+                      ? 'bg-white/15 text-white font-bold'
+                      : 'text-emerald-100/80 hover:bg-white/10'
+                  }`}
+                >
+                  {item.label}
+                </a>
+              );
+            }
+            return (
+              <button
+                key={item.id}
+                onClick={() => handleNavClick(item.id)}
+                className={`text-left px-3 py-2 rounded-xl text-xs uppercase tracking-widest font-semibold ${
+                  isActive
+                    ? 'bg-white/15 text-white font-bold'
+                    : 'text-emerald-100/80 hover:bg-white/10'
+                }`}
+              >
+                {item.label}
+              </button>
+            );
+          })}
         </div>
 
         <div className="pt-3 border-t border-emerald-900/50 flex flex-col gap-2">
